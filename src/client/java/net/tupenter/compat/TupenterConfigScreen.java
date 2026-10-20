@@ -126,10 +126,14 @@ public class TupenterConfigScreen {
                 .setSaveConsumer(newValue -> TupenterConfig.INSTANCE.historyDepth = newValue)
                 .build();
 
-        AbstractConfigListEntry<?> resendDelayEntry = entryBuilder.startIntField(Component.translatable("option.tupenter.resend_delay"), TupenterConfig.INSTANCE.resendDelay)
-                .setDefaultValue(0)
-                .setTooltip(Component.translatable("tooltip.tupenter.resend_delay"))
-                .setSaveConsumer(newValue -> TupenterConfig.INSTANCE.resendDelay = newValue)
+        // one slider for both directions: slow half one send per so many
+        // ticks, once a tick halfway, fast half several sends per tick
+        AbstractConfigListEntry<?> resendSpeedEntry = entryBuilder.startIntSlider(Component.translatable("option.tupenter.resend_speed"),
+                        net.tupenter.config.ResendSpeed.positionOf(TupenterConfig.INSTANCE.resendSpeed), 0, net.tupenter.config.ResendSpeed.max())
+                .setDefaultValue(net.tupenter.config.ResendSpeed.positionOf(net.tupenter.config.ResendSpeed.DEFAULT))
+                .setTextGetter(position -> Component.literal(net.tupenter.config.ResendSpeed.label(net.tupenter.config.ResendSpeed.speedAt(position))))
+                .setTooltip(Component.translatable("tooltip.tupenter.resend_speed"))
+                .setSaveConsumer(position -> TupenterConfig.INSTANCE.resendSpeed = net.tupenter.config.ResendSpeed.speedAt(position))
                 .build();
 
         AbstractConfigListEntry<?> batchModeEntry = entryBuilder.startEnumSelector(Component.translatable("option.tupenter.batch_mode"), TupenterConfig.BatchMode.class, TupenterConfig.INSTANCE.batchMode)
@@ -137,12 +141,6 @@ public class TupenterConfigScreen {
                 .setTooltip(Component.translatable("tooltip.tupenter.batch_mode"))
                 .setSaveConsumer(newValue -> TupenterConfig.INSTANCE.batchMode = newValue)
                 .setEnumNameProvider(mode -> Component.translatable("mode.tupenter.batch." + mode.name().toLowerCase()))
-                .build();
-
-        AbstractConfigListEntry<?> resendAmountEntry = entryBuilder.startIntSlider(Component.translatable("option.tupenter.resend_amount"), TupenterConfig.INSTANCE.resendAmount, 1, 10)
-                .setDefaultValue(1)
-                .setTooltip(Component.translatable("tooltip.tupenter.resend_amount"))
-                .setSaveConsumer(newValue -> TupenterConfig.INSTANCE.resendAmount = newValue)
                 .build();
 
         AbstractConfigListEntry<?> resendOrderEntry = entryBuilder.startEnumSelector(Component.translatable("option.tupenter.resend_order"), TupenterConfig.ResendOrder.class, TupenterConfig.INSTANCE.resendOrder)
@@ -313,7 +311,7 @@ public class TupenterConfigScreen {
                 .build());
 
         general.addEntry(entryBuilder.startSubCategory(Component.translatable("subcategory.tupenter.advanced"),
-                List.of(historyDepthEntry, resendDelayEntry, batchModeEntry, resendAmountEntry, resendOrderEntry))
+                List.of(historyDepthEntry, resendSpeedEntry, batchModeEntry, resendOrderEntry))
                 .setExpanded(false)
                 .build());
 
