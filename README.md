@@ -212,9 +212,12 @@ After downloading the mod, it will already be supplied with a list of both custo
   sending it
 - **`/tupenter vars`** lists your variables, and `/tupenter var save|delete <name>`
   manages the saved ones
-- **`/tupenter menu`** opens the settings screen from chat; add `customcommands`
-  or `scripts` to land on that tab
-- Every feature has an on/off switch in Mod Menu
+- **`/tupenter settings`** reads or changes any setting from chat, with Tab
+  completing the names and then each one's values, so every setting works
+  without opening the screen (or without Cloth Config at all)
+- **`/tupenter menu`** opens the settings screen from chat; add `scripting`,
+  `customcommands` or `scripts` to land on that tab
+- Every feature has an on/off switch in Mod Menu and in `/tupenter settings`
 
 ## Documentation
 
