@@ -254,4 +254,30 @@ class ChatInputStylerTest {
         assertEquals(-1, conditionToken("#if (x) (/sa"), "inside the body: statements, not an expression");
         assertEquals(-1, conditionToken("#if (/sa"), "a lone group starting like a statement is a body");
     }
+
+    /** Where an assignment's name token starts, for a cursor at the end of {@code line}. */
+    private static int nameToken(String line) {
+        return ChatInputStyler.assignNameTokenStart(line, line.length());
+    }
+
+    @Test
+    void theNameAfterSetCompletes() {
+        assertEquals("#set ".length(), nameToken("#set jacksp"));
+        assertEquals("#set ".length(), nameToken("#set "), "nothing typed yet: every variable");
+        assertEquals("#setdefault ".length(), nameToken("#setdefault jacksp"));
+        assertEquals("#set ".length(), nameToken("#set client.x"), "dotted names too");
+        String chained = "/say hi && #set jacksp";
+        assertEquals(chained.length() - "jacksp".length(), nameToken(chained));
+    }
+
+    @Test
+    void onlyTheNameOfSetCompletesAsAName() {
+        assertEquals(-1, nameToken("#set"), "still typing the directive");
+        assertEquals(-1, nameToken("#se"));
+        assertEquals(-1, nameToken("#local jacksp"), "#local names a fresh variable");
+        assertEquals(-1, nameToken("#set jackspeed = 2"), "past the name: the value is an expression");
+        assertEquals(-1, nameToken("#set jackspeed:"), "the :type has its own completions");
+        assertEquals(-1, nameToken("/say #set jacksp"), "not a statement");
+        assertEquals(-1, nameToken("#set $jacksp"), "a marker is completed as one");
+    }
 }
