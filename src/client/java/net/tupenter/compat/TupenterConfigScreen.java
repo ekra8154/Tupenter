@@ -206,7 +206,7 @@ public class TupenterConfigScreen {
                 .build();
 
         AbstractConfigListEntry<?> maxCommandsPerTickEntry = entryBuilder.startIntSlider(Component.translatable("option.tupenter.max_commands_per_tick"), TupenterConfig.INSTANCE.maxCommandsPerTick, 1, 128)
-                .setDefaultValue(16)
+                .setDefaultValue(48) // the config default (it said 16, which nothing else did)
                 .setTooltip(Component.translatable("tooltip.tupenter.max_commands_per_tick"))
                 .setSaveConsumer(newValue -> TupenterConfig.INSTANCE.maxCommandsPerTick = newValue)
                 .build();
