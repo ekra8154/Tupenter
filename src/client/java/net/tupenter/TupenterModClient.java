@@ -1446,6 +1446,7 @@ public class TupenterModClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		net.tupenter.compat.ConfigScreenAccess.install(); // Escape in a multi-caret editor
+		net.tupenter.config.Settings.historyReset = messageHistory::clear; // /tupenter settings resend_filter etc.
 		KeyMapping.Category tupenterCategory = new KeyMapping.Category(Identifier.fromNamespaceAndPath("tupenter", "general"));
 
 		resendKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -1523,8 +1524,12 @@ public class TupenterModClient implements ClientModInitializer {
                                     // internal name (the category key is ...aliases)
                                     .then(literal("customcommands")
                                             .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_ALIASES)))
+                                    .then(literal("scripting")
+                                            .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTING)))
                                     .then(literal("scripts")
                                             .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTS))))
+                            // every setting from chat: /tupenter settings [name] [value|reset]
+                            .then(net.tupenter.command.SettingsCommand.node())
                             // Shortcut for the custom commands tab; /tupenter
                             // scripts is the same for the Scripts tab.
                             .then(literal("customcommands")
@@ -1588,6 +1593,7 @@ public class TupenterModClient implements ClientModInitializer {
                                     .then(literal("flow").executes(context -> runHelpCommand(context, "flow")))
                                     .then(literal("prefixes").executes(context -> runHelpCommand(context, "prefixes")))
                                     .then(literal("scripts").executes(context -> runHelpCommand(context, "scripts")))
+                                    .then(literal("settings").executes(context -> runHelpCommand(context, "settings")))
                                     // the ONE list page; a single command opens by bare name (/tupenter help echo)
                                     .then(literal("commands").executes(context -> runCommandHelp(context, "all")))
                                     .then(literal("functions").executes(TupenterModClient::runFunctionsIndexCommand))
@@ -2587,6 +2593,9 @@ public class TupenterModClient implements ClientModInitializer {
             names.add(subject.name()); // the subject page is where individual vars are browsed
         }
         names.addAll(MOD_COMMAND_PAGES); // the mod's own commands answer to bare names too
+        for (net.tupenter.config.Settings.Setting setting : net.tupenter.config.Settings.all()) {
+            names.add(setting.name()); // help resend_speed = /tupenter settings resend_speed
+        }
         names.addAll(CustomFunctionManager.getFunctionMap().keySet());
         names.addAll(CommandAliasManager.getAliasMap().keySet());
         return names;
@@ -2601,7 +2610,7 @@ public class TupenterModClient implements ClientModInitializer {
      */
     private static final List<Component> HELP_PAGE_LINES = new ArrayList<>();
 
-    private static void beginHelpPage() {
+    public static void beginHelpPage() {
         net.minecraft.client.gui.components.ChatComponent chat = Minecraft.getInstance().gui.hud.getChat();
         if (!HELP_PAGE_LINES.isEmpty()) {
             // identity, not equals — we delete the exact component instances we added
@@ -2615,7 +2624,7 @@ public class TupenterModClient implements ClientModInitializer {
         }
     }
 
-    private static void helpLine(Component line) {
+    public static void helpLine(Component line) {
         HELP_PAGE_LINES.add(line);
         Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(line);
     }
@@ -2630,7 +2639,7 @@ public class TupenterModClient implements ClientModInitializer {
      * snap chat to the bottom: a page you navigated to should be LOOKED AT,
      * not appended out of view.
      */
-    private static void endHelpPage() {
+    public static void endHelpPage() {
         boolean clickable = false;
         for (Component line : HELP_PAGE_LINES) {
             if (hasClick(line)) {
@@ -2743,6 +2752,10 @@ public class TupenterModClient implements ClientModInitializer {
         net.tupenter.script.SubjectDocs.Subject bySegment = net.tupenter.script.SubjectDocs.findByPrefix(name);
         if (bySegment != null) {
             return renderSubjectPage(context, bySegment);
+        }
+        net.tupenter.config.Settings.Setting setting = net.tupenter.config.Settings.byName(name);
+        if (setting != null) {
+            return net.tupenter.command.SettingsCommand.show(setting);
         }
         if (CustomFunctionManager.hasFunction(name)) {
             return renderCustomFunctionPage(context, name);
@@ -2894,7 +2907,8 @@ public class TupenterModClient implements ClientModInitializer {
         helpLine(navRow("flow", "&& chains, #repeat, #for, #foreach, #if/#elseif, #while", "/tupenter help flow"));
         helpLine(navRow("prefixes", "#silent, #norecord, #stage, /echo", "/tupenter help prefixes"));
         helpLine(navRow("scripts", "the every-tick Scripts tab", "/tupenter help scripts"));
-        helpLine(navRow("/tupenter menu", "open the settings; add customcommands or scripts to land on that tab (/tupenter customcommands is a shortcut)", "/tupenter menu"));
+        helpLine(navRow("settings", "read or change any setting from chat", "/tupenter help settings"));
+        helpLine(navRow("/tupenter menu", "open the settings; add scripting, customcommands or scripts to land on that tab (/tupenter customcommands is a shortcut)", "/tupenter menu"));
         helpLine("§8Anything by name: /tupenter help <command | function | directive | variable> — e.g. help echo, help blockset, help local");
         helpLine(Component.literal("Quick taste: ").withStyle(ChatFormatting.GRAY).append(suggestLink(taste, taste)));
         endHelpPage();
@@ -3122,6 +3136,16 @@ public class TupenterModClient implements ClientModInitializer {
             return runPrefixesHelp(context);
         }
         String[] lines = switch (topic) {
+            case "settings" -> new String[]{
+                    "§b/tupenter settings: every setting, from chat",
+                    "§7/tupenter settings§r lists them all by tab with their values. Click one to change it, hover it for what it does.",
+                    "§7/tupenter settings <name>§r shows one: its value, its default, what it takes and what it does. §f/tupenter help <name>§r opens the same page.",
+                    "§7/tupenter settings <name> <value>§r changes it, saved straight away. Tab completes the names, then that setting's values.",
+                    "§7/tupenter settings <name> reset§r puts it back to its default.",
+                    "§7Values:§r true or false (on/off works too) · an option name like §ftoggle§r · a number in range · a Resend Speed like §f3/tick§r (3 per tick) or §f1/4ticks§r (1 every 4 ticks)",
+                    "§7From scripts too:§r a setting change is a command like any other, so a custom command can flip one: /customcommand add fast = /tupenter settings resend_speed 5/tick",
+                    "§7No Cloth Config needed:§r everything on the settings screen works from here. /tupenter menu opens the screen itself (add scripting, customcommands or scripts for that tab).",
+            };
             case "scripts" -> new String[]{
                     "§bTick scripts (Mod Menu → Tupenter → Scripts):",
                     "§7Each armed line is wrapped in a loop — literally §f#while (true) (YOUR LINE && #wait 1t)§r — so the body runs once per tick (20x/s) while the master toggle is on. A walking mcfunction file.",
@@ -3154,7 +3178,7 @@ public class TupenterModClient implements ClientModInitializer {
         if (name.equals("all") || name.equals("commands")) {
             beginHelpPage();
             helpLine("§bCommands Tupenter adds (all client-side) — click one for its page:");
-            helpLine(navRow("/tupenter", "running · abort · scripts · vars · var save/delete · dump · reference · help", "/tupenter help tupenter"));
+            helpLine(navRow("/tupenter", "settings · running · abort · scripts · vars · var save/delete · dump · reference · menu · help", "/tupenter help tupenter"));
             helpLine(navRow("/customcommand", "add · update · remove · list — make your own commands", "/tupenter help customcommand"));
             helpLine(navRow("/customfunction", "add · update · remove · list — your own $name(...)$ expression functions", "/tupenter help customfunction"));
             helpLine(navRow("/echo <text>", "local-only output, &-colors, evaluates $...$", "/tupenter help echo"));
@@ -3169,6 +3193,8 @@ public class TupenterModClient implements ClientModInitializer {
         String[] lines = switch (name) {
             case "tupenter" -> new String[]{
                     "§b/tupenter — mod control:",
+                    "§7settings [name] [value|reset]§r: read or change any setting from chat, Tab completes names and values (see /tupenter help settings)",
+                    "§7menu [scripting|customcommands|scripts]§r: open the settings screen, on that tab",
                     "§7running§r — armed tick scripts + running instances, each with an id and a clickable [abort]; §7running hud§r toggles the same list as an on-screen panel that survives chat spam",
                     "§7abort <id>§r — stop one by its id: a running instance is killed; an armed tick script is switched OFF (its Mod Menu toggle). §7abort <name>§r switches off a named tick script. §7abort§r alone stops everything + disables tick scripts (panic switch)",
                     "§7scripts§r — what's armed in THIS world · §7scripts enable|disable§r — master on/off (no name), or arm/disarm one by §fname§r",
@@ -3176,7 +3202,7 @@ public class TupenterModClient implements ClientModInitializer {
                     "§7var save <name>§r — make a #set variable persistent · §7var delete <name>§r — remove it",
                     "§7dump [client|target] [path]§r — BROWSE entity NBT: click a branch to open it, click a value to put its $variable$ in your chat bar, breadcrumb walks back up (the data behind client.nbt.* / client.target.nbt.*)",
                     "§7reference§r — copy the ENTIRE scripting reference to your clipboard: every directive, function, parameter type and variable, plus the model and the gotchas. The same text as SCRIPTING.md, generated from the same registries this help reads.",
-                    "§7help <topic>§r — topics: commands, expressions [math|text|logic|random|lists|world], variables, flow, prefixes, scripts, functions · §7help <name>§r opens ANY single thing by name — a command (help echo), function (help blockset), directive (help local), or variable (help client.vehicle)",
+                    "§7help <topic>§r: topics are commands, expressions [math|text|logic|random|lists|world], variables, flow, prefixes, scripts, settings, functions · §7help <name>§r opens ANY single thing by name: a command (help echo), function (help blockset), directive (help local), variable (help client.vehicle) or setting (help resend_speed)",
             };
             case "customcommand" -> new String[]{
                     "§b/customcommand — make your own commands:",
