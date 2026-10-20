@@ -81,19 +81,51 @@ public final class ResendSpeed {
     /** "1 per 4 ticks (5/s)", "1 per tick (20/s)", "3 per tick (60/s)". */
     public static String label(int speed) {
         speed = normalize(speed);
+        String amount = speed > 0 ? speed + " per tick" : "1 per " + -speed + " ticks";
+        return amount + " (" + rate(speed) + ")";
+    }
+
+    /** The same speed in real time: "60/s", "6.7/s", "every second", "every 10 s". */
+    public static String rate(int speed) {
+        speed = normalize(speed);
         if (speed > 0) {
-            return speed + " per tick (" + speed * 20 + "/s)";
+            return speed * 20 + "/s";
         }
         int ticks = -speed;
         if (ticks % 20 == 0) {
             int seconds = ticks / 20;
-            return "1 per " + ticks + " ticks (every " + (seconds == 1 ? "second" : seconds + " s") + ")";
+            return "every " + (seconds == 1 ? "second" : seconds + " s");
         }
         double perSecond = 20.0 / ticks;
-        String rate = perSecond == Math.rint(perSecond)
+        return (perSecond == Math.rint(perSecond)
                 ? String.valueOf((int) perSecond)
-                : String.format(java.util.Locale.ROOT, "%.1f", perSecond);
-        return "1 per " + ticks + " ticks (" + rate + "/s)";
+                : String.format(java.util.Locale.ROOT, "%.1f", perSecond)) + "/s";
+    }
+
+    /** The typed form, as /tupenter settings shows and takes it: "3/tick", "1/tick", "1/4ticks". */
+    public static String text(int speed) {
+        speed = normalize(speed);
+        return speed > 0 ? speed + "/tick" : "1/" + -speed + "ticks";
+    }
+
+    /**
+     * Read the typed form back: "3/tick" (3 per tick), "1/4ticks" (1 every 4
+     * ticks), "1/tick". Spaces and "tick" vs "ticks" don't matter. Null when
+     * it isn't one of those shapes or is outside the slider's range.
+     */
+    public static Integer parse(String input) {
+        String s = input.toLowerCase(java.util.Locale.ROOT).replace(" ", "");
+        java.util.regex.Matcher perTick = java.util.regex.Pattern.compile("(\\d{1,6})/ticks?").matcher(s);
+        if (perTick.matches()) {
+            int n = Integer.parseInt(perTick.group(1));
+            return n >= 1 && n <= FASTEST ? n : null;
+        }
+        java.util.regex.Matcher everyN = java.util.regex.Pattern.compile("1/(\\d{1,6})ticks?").matcher(s);
+        if (everyN.matches()) {
+            int n = Integer.parseInt(everyN.group(1));
+            return n >= 1 && n <= -SLOWEST ? (n == 1 ? 1 : -n) : null;
+        }
+        return null;
     }
 
     private static double perSecond(int speed) {

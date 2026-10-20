@@ -49,7 +49,7 @@ class HelpScreensTest {
 
     /** The literal topics registered under /tupenter help. */
     private static final Set<String> HELP_TOPIC_LITERALS =
-            Set.of("expressions", "variables", "flow", "prefixes", "scripts", "commands", "functions");
+            Set.of("expressions", "variables", "flow", "prefixes", "scripts", "settings", "commands", "functions");
 
     private static final Set<String> EXPRESSION_SUBTOPICS =
             Set.of("math", "text", "logic", "random", "lists", "world", "vectors");
@@ -130,7 +130,8 @@ class HelpScreensTest {
                 || DirectiveDocs.find(name) != null
                 || SubjectDocs.find(name) != null
                 || ENUMERATED_VARIABLES.contains(name)
-                || SubjectDocs.findByPrefix(name) != null;
+                || SubjectDocs.findByPrefix(name) != null
+                || net.tupenter.config.Settings.byName(name) != null;
     }
 
     private static boolean customCommandHelpTargetResolves(List<String> args) {

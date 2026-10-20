@@ -301,7 +301,8 @@ That single fact explains their behaviour:
 - `#set` notices are muted (they would print 20×/second), and tick
   scripts never touch resend history.
 - A body can only send **Max Commands Per Tick** commands (default
-  48); a body that emits more spills across ticks.
+  48); a body that emits more spills across ticks. Raise it from chat
+  with `/tupenter settings max_commands_per_tick 96`.
 - An error reports once and pauses that script until it is edited or
   re-enabled.
 
@@ -312,6 +313,12 @@ it between the two. A world you never configured runs nothing.
 
 Give a script a name by starting it with `name =`, then toggle it
 from chat with `/tupenter scripts enable|disable <name>`.
+
+Every setting on the settings screen is also a command,
+`/tupenter settings <name> <value>`, so a script or a custom command
+can change one like any other line: `/customcommand add fast =
+/tupenter settings resend_speed 5/tick`. `/tupenter settings` lists
+them all with their values.
 
 ### Events are edges
 
