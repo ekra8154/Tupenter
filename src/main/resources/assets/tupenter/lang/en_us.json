@@ -57,6 +57,8 @@
   "option.tupenter.rapid_resend_delay": "Hold-to-Spam Threshold (Ticks)",
   "tooltip.tupenter.rapid_resend_delay": "How many ticks the key must be held before rapid-fire starts. Only applies in Press & Hold mode.",
 
+  "option.tupenter.record_history": "Message Tracking",
+  "tooltip.tupenter.record_history": "Whether the messages you send are recorded for the resend key to replay. Off keeps your current history but stops adding to it. Turning it back on starts a fresh history. Also on the Toggle Message Tracking keybind (unbound by default). Not on the settings screen.",
   "option.tupenter.resend_filter": "What to Resend",
   "tooltip.tupenter.resend_filter": "Controls which types of sent messages are recorded and replayed. Note: Changing this setting will clear your current history.",
   "filter.tupenter.both": "Chat & Commands",
