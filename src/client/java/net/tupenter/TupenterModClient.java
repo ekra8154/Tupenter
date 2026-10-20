@@ -322,6 +322,13 @@ public class TupenterModClient implements ClientModInitializer {
         return new java.util.ArrayList<>(names);
     }
 
+    /** The variables #set can change: this session's and the saved ones, sorted. */
+    public static java.util.List<String> userVariableNames() {
+        java.util.TreeSet<String> names = new java.util.TreeSet<>(SESSION_VARIABLES.names());
+        names.addAll(PERSISTENT_VARIABLES.names());
+        return new java.util.ArrayList<>(names);
+    }
+
     /**
      * Ready-made position forms for the right-hand side of a coordinate-typed
      * assignment: {@code #local c:blockpos = |} offers the block you're looking
@@ -1931,7 +1938,12 @@ public class TupenterModClient implements ClientModInitializer {
                         }
 
                         if (!batch.isEmpty()) {
-                            int count = Math.max(1, TupenterConfig.INSTANCE.resendAmount);
+                            // the press itself sends once; Resend Speed is how
+                            // hard it fires while held (or toggled on), so a tap
+                            // never sends extra copies
+                            boolean tap = TupenterConfig.INSTANCE.resendMode == TupenterConfig.ResendMode.PRESS_AND_HOLD
+                                    && keyHoldTicks == 1;
+                            int count = tap ? 1 : net.tupenter.config.ResendSpeed.sendsPerFiring(TupenterConfig.INSTANCE.resendSpeed);
                             for (int i=0; i<count; i++) {
                                 pendingQueue.addAll(batch);
                             }
@@ -1977,10 +1989,8 @@ public class TupenterModClient implements ClientModInitializer {
                         }
                     } else {
                         // Batch Finished
-                        delayTimer = TupenterConfig.INSTANCE.resendDelay;
-                        if (TupenterConfig.INSTANCE.messageDelay > 0) {
-                             delayTimer = Math.max(TupenterConfig.INSTANCE.messageDelay, TupenterConfig.INSTANCE.resendDelay);
-                        }
+                        int between = net.tupenter.config.ResendSpeed.ticksBetween(TupenterConfig.INSTANCE.resendSpeed);
+                        delayTimer = Math.max(TupenterConfig.INSTANCE.messageDelay, between);
                         return;
                     }
                 }

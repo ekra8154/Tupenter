@@ -52,6 +52,10 @@ public final class ExpressionCompletion {
                 candidates = new ArrayList<>(TupenterModClient.positionForms(text, cursor, prefix));
                 candidates.addAll(TupenterModClient.expressionCompletions(prefix));
             }
+        } else if ((tokenStart = ChatInputStyler.assignNameTokenStart(text, cursor)) >= 0) {
+            // the name after #set / #setdefault (#set jacksp|): the variables
+            // you already have, like a script's #setdefault knobs
+            candidates = TupenterModClient.userVariableNames();
         } else if ((tokenStart = ChatInputStyler.assignTypeTokenStart(text, cursor)) >= 0) {
             // the :type of an assignment (#local c:bloc|): the same keywords a
             // custom command's <name:type> parameters take
