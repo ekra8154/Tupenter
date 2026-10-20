@@ -1533,6 +1533,44 @@ public final class ChatInputStyler {
     }
 
     /**
+     * When the cursor is on the variable name right after {@code #set} or
+     * {@code #setdefault} ({@code #set jacksp|}), where that name starts, so
+     * the variables that already exist can be offered there; -1 otherwise.
+     * Changing a tuned value from chat is mostly #set on a name a script made.
+     * {@code #local} is left out: it names a fresh variable.
+     */
+    public static int assignNameTokenStart(String text, int cursor) {
+        if (markerTokenStart(text, cursor) >= 0) {
+            return -1; // #set $jacksp| is a marker, completed as one
+        }
+        List<Segment> segs = segments(text, true);
+        Segment seg = segmentAt(segs, Math.min(cursor, text.length()));
+        int end = Math.min(seg.end(), text.length());
+        int rest = statementStartAfterPrefixes(text, seg.textStart(), end);
+        if (rest >= end || text.charAt(rest) != '#') {
+            return -1;
+        }
+        int wordEnd = rest;
+        while (wordEnd < end && !Character.isWhitespace(text.charAt(wordEnd)) && text.charAt(wordEnd) != '(') {
+            wordEnd++;
+        }
+        String dir = text.substring(rest, wordEnd).toLowerCase(java.util.Locale.ROOT);
+        if (!dir.equals("#set") && !dir.equals("#setdefault")) {
+            return -1;
+        }
+        int nameStart = skipWhitespace(text, wordEnd);
+        if (nameStart == wordEnd || cursor < nameStart) {
+            return -1; // no space after the word yet: still typing the directive
+        }
+        int i = nameStart;
+        while (i < cursor && (Character.isLetterOrDigit(text.charAt(i)) || text.charAt(i) == '_'
+                || text.charAt(i) == '.')) {
+            i++;
+        }
+        return i == cursor ? nameStart : -1;
+    }
+
+    /**
      * When the cursor sits in the {@code :type} of an assignment
      * ({@code #local c:bloc|}), the index just after the colon — so the type
      * keywords can be offered there; -1 otherwise.

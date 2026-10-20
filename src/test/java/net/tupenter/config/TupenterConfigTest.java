@@ -80,6 +80,7 @@ class TupenterConfigTest {
             Map.entry("maxConcurrentScripts", 16),      // 1..64
             Map.entry("resendAmount", 3),               // >= 1
             Map.entry("resendDelay", 4),                // >= 0
+            Map.entry("resendSpeed", -4),               // -200..20, see ResendSpeed
             Map.entry("messageDelay", 2),               // >= 0
             Map.entry("scriptsHelpState", 1));          // 0..2           // >= 0
 
@@ -212,6 +213,40 @@ class TupenterConfigTest {
         assertEquals(1, TupenterConfig.INSTANCE.historyDepth, "at least one");
         assertEquals(0, TupenterConfig.INSTANCE.resendDelay, "never negative");
         assertEquals(0, TupenterConfig.INSTANCE.messageDelay);
+    }
+
+    /** A config from before the speed slider keeps the pace its two old settings gave. */
+    @Test
+    void anOlderConfigCarriesItsResendPaceOver() throws Exception {
+        java.nio.file.Files.writeString(TupenterConfig.configDirectory.resolve("tupenter.json"),
+                """
+                {
+                  "resendDelay": 4,
+                  "resendAmount": 1
+                }
+                """);
+        TupenterConfig.load();
+        assertEquals(-5, TupenterConfig.INSTANCE.resendSpeed, "a Batch Delay of 4 fired every 5 ticks");
+
+        java.nio.file.Files.writeString(TupenterConfig.configDirectory.resolve("tupenter.json"),
+                """
+                {
+                  "resendDelay": 0,
+                  "resendAmount": 3
+                }
+                """);
+        TupenterConfig.load();
+        assertEquals(3, TupenterConfig.INSTANCE.resendSpeed, "Sends Per Tick 3");
+
+        java.nio.file.Files.writeString(TupenterConfig.configDirectory.resolve("tupenter.json"),
+                """
+                {
+                  "resendSpeed": 5,
+                  "resendDelay": 4
+                }
+                """);
+        TupenterConfig.load();
+        assertEquals(5, TupenterConfig.INSTANCE.resendSpeed, "once the slider has saved, the old fields are ignored");
     }
 
     /** A missing file is a first launch, not an error. */
