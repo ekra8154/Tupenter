@@ -89,8 +89,8 @@
   "option.tupenter.history_depth": "Tupenter Batch Size",
   "tooltip.tupenter.history_depth": "How many of your most recent messages Tupenter tracks as a batch. If above 1, Tupenter will remember the last X messages and resend all of them together each cycle.",
 
-  "option.tupenter.resend_delay": "Batch Delay (Ticks)",
-  "tooltip.tupenter.resend_delay": "Delay between each full batch of messages.",
+  "option.tupenter.resend_speed": "Resend Speed",
+  "tooltip.tupenter.resend_speed": "How fast Tupenter repeats while you hold the key (past the Hold-to-Spam Threshold) or while it's toggled on. Left of the middle sends once every few ticks, the middle sends once a tick, and right of the middle sends several times per tick (the whole batch, that many times over). A single press always sends once. Fast speeds can cause lag, and servers may kick you for spam.",
 
   "option.tupenter.batch_mode": "Batch Mode",
   "tooltip.tupenter.batch_mode": "Controls behavior when stopping mid-batch:\n- Pause: Resume next time.\n- Finish: Complete current batch.\n- Interrupt: Stop and reset.\n(Batches always complete if Message Delay is 0)",
@@ -98,8 +98,6 @@
   "mode.tupenter.batch.finish_batch": "Finish Batch",
   "mode.tupenter.batch.interrupt": "Interrupt",
 
-  "option.tupenter.resend_amount": "Sends Per Tick",
-  "tooltip.tupenter.resend_amount": "Tupenter will fire off X times in a single tick. Can cause lag or disconnects with higher values.",
 
   "option.tupenter.resend_order": "Batch Ordering",
   "tooltip.tupenter.resend_order": "Order in which history items in a batch are resent.",

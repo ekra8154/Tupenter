@@ -41,6 +41,14 @@ public class TupenterConfig {
 
     public boolean resetOnNewSession = true;
     public int rapidResendDelay = 5;
+    /**
+     * How fast resending repeats while held or toggled on (see ResendSpeed).
+     * Starts at 0, which runs as once a tick: the file is read into a fresh
+     * config, so a nonzero default would hide that an older file has no
+     * value yet and its Batch Delay / Sends Per Tick should carry over.
+     */
+    public int resendSpeed = 0;
+    /** Legacy: the old Batch Delay. Only read to seed resendSpeed from an older config. */
     public int resendDelay = 0;
     public int messageDelay = 0;
     public BatchMode batchMode = BatchMode.PAUSE;
@@ -109,6 +117,7 @@ public class TupenterConfig {
     public int maxCommandsPerScript = 1000;
     public int maxConcurrentScripts = 8;
 
+    /** Legacy: the old Sends Per Tick. Only read to seed resendSpeed from an older config. */
     public int resendAmount = 1;
     public List<String> permanentMessages = new ArrayList<>();
 
@@ -390,6 +399,11 @@ public class TupenterConfig {
                     INSTANCE.resetOnNewSession = loaded.resetOnNewSession;
                     INSTANCE.rapidResendDelay = loaded.rapidResendDelay;
                     INSTANCE.resendDelay = Math.max(0, loaded.resendDelay);
+                    // 0 = a config from before the speed slider: carry its
+                    // Batch Delay / Sends Per Tick over instead
+                    INSTANCE.resendSpeed = loaded.resendSpeed != 0
+                            ? ResendSpeed.normalize(loaded.resendSpeed)
+                            : ResendSpeed.fromLegacy(loaded.resendDelay, loaded.resendAmount);
                     INSTANCE.messageDelay = Math.max(0, loaded.messageDelay);
                     INSTANCE.batchMode = loaded.batchMode != null ? loaded.batchMode : BatchMode.PAUSE;
                     INSTANCE.historyDepth = Math.max(1, loaded.historyDepth);
