@@ -6,6 +6,7 @@ import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -231,6 +232,49 @@ class ChatInputStylerTest {
         String line = "#set x = 1 #set y = 2";
         assertEquals(RED, colorAt(line, line.lastIndexOf("#set")),
                 "the second #set has no && before it");
+    }
+
+    /**
+     * An #if chain styles link by link. "The body" used to be the LAST group
+     * in the statement, which with an #else after it was the #else's body, so
+     * the #if's own body (a #silent inside it too) and the #else word were all
+     * painted as condition.
+     */
+    @Test
+    void anIfChainStylesEachBodyAsStatements() {
+        TextColor aqua = TextColor.fromLegacyFormat(ChatFormatting.AQUA);
+        String line = "#if (on) (#silent (#set a = 1)) #elseif (other) (#set a = 2) #else (#silent(#set a = 3))";
+        int firstSilent = line.indexOf("#silent");
+        int secondSilent = line.lastIndexOf("#silent");
+        assertEquals(PREFIX, colorAt(line, firstSilent), "#silent in the #if body is a prefix, not condition");
+        assertEquals(PREFIX, colorAt(line, secondSilent), "and the same in the #else body");
+        assertNotEquals(aqua, colorAt(line, line.indexOf("#elseif")), "#elseif is a keyword, not condition text");
+        assertNotEquals(aqua, colorAt(line, line.indexOf("#else ")));
+        assertEquals(aqua, colorAt(line, line.indexOf("other")), "the #elseif condition is still an expression");
+        assertNotEquals(aqua, colorAt(line, line.indexOf("#set a = 2")), "the #elseif body is statements");
+    }
+
+    /** A bare #silent heads a line or a body; after an && the parser rejects it, so it's red. */
+    @Test
+    void aBareSilentIsFineHeadingABodyAndRedMidChain() {
+        String line = "#repeat 2 (#silent #set a = 1 && #silent #set b = 2 && #silent (#set c = 3))";
+        assertEquals(PREFIX, colorAt(line, line.indexOf("#silent")), "heading the body: a prefix");
+        assertEquals(RED, colorAt(line, line.indexOf("#silent #set b")), "after an &&, bare: red");
+        assertEquals(PREFIX, colorAt(line, line.indexOf("#silent (")), "after an &&, as a group: fine");
+    }
+
+    /** #else only continues an #if: one that starts a statement (an && ended the #if) is red. */
+    @Test
+    void anElseThatStartsAStatementIsRed() {
+        String broken = "#if (x) (#set a = 1) && #else (#set a = 2)";
+        assertEquals(RED, colorAt(broken, broken.indexOf("#else")), "the && ended the #if, so this #else is orphaned");
+        String brokenIf = "#if (x) (#set a = 1) && #elseif (y) (#set a = 2)";
+        assertEquals(RED, colorAt(brokenIf, brokenIf.indexOf("#elseif")));
+        String fine = "#if (x) (#set a = 1) #else (#set a = 2)";
+        assertNotEquals(RED, colorAt(fine, fine.indexOf("#else")), "straight after the body it's fine");
+        String chained = "#if (x) (#set a = 1) #elseif (y) (#set a = 2) #else (#set a = 3)";
+        assertNotEquals(RED, colorAt(chained, chained.indexOf("#elseif")));
+        assertNotEquals(RED, colorAt(chained, chained.indexOf("#else ")));
     }
 
     /** Where a condition's completion token starts, for a cursor at the end of {@code line}. */
