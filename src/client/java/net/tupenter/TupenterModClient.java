@@ -1580,7 +1580,12 @@ public class TupenterModClient implements ClientModInitializer {
                                     .then(literal("scripting")
                                             .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTING)))
                                     .then(literal("scripts")
-                                            .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTS))))
+                                            .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTS)))
+                                    // any other mod's config screen, by mod id (through Mod Menu);
+                                    // the tab words above win over a mod with the same id
+                                    .then(argument("mod", StringArgumentType.word())
+                                            .suggests(TupenterModClient::suggestConfigScreenMods)
+                                            .executes(context -> runModMenuCommand(context, StringArgumentType.getString(context, "mod")))))
                             // every setting from chat: /tupenter settings [name] [value|reset]
                             .then(net.tupenter.command.SettingsCommand.node())
                             // Shortcut for the custom commands tab; /tupenter
@@ -2472,6 +2477,42 @@ public class TupenterModClient implements ClientModInitializer {
         return 1;
     }
 
+    /** Mod ids with a config screen, each with its display name on hover. */
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestConfigScreenMods(
+            CommandContext<FabricClientCommandSource> context, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
+        for (String id : ConfigScreenAccess.modsWithConfigScreens()) {
+            if (id.startsWith(typed)) {
+                String name = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(id)
+                        .map(mod -> mod.getMetadata().getName()).orElse(id);
+                builder.suggest(id, Component.literal(name));
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    /** /tupenter menu <mod id>: that mod's config screen, as Mod Menu would open it. */
+    private static int runModMenuCommand(CommandContext<FabricClientCommandSource> context, String rawId) {
+        String id = rawId.toLowerCase(java.util.Locale.ROOT);
+        if (id.equals("tupenter")) {
+            return runMenuCommand(context, ConfigScreenAccess.TAB_GENERAL);
+        }
+        if (!ConfigScreenAccess.modMenuAvailable()) {
+            context.getSource().sendError(Component.literal(
+                    "Opening other mods' settings goes through Mod Menu, which isn't installed."));
+            return 0;
+        }
+        if (!ConfigScreenAccess.hasConfigScreen(id)) {
+            boolean installed = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(id);
+            context.getSource().sendError(Component.literal(installed
+                    ? id + " has no config screen in Mod Menu."
+                    : "No mod with the id " + id + " has a config screen. Tab lists the ones that do."));
+            return 0;
+        }
+        ConfigScreenAccess.openModLater(id);
+        return 1;
+    }
+
     /** The keybind's version of the same miss — no command source to answer on. */
     private static void sendClothMissingMessage() {
         Minecraft client = Minecraft.getInstance();
@@ -2957,7 +2998,7 @@ public class TupenterModClient implements ClientModInitializer {
         helpLine(navRow("prefixes", "#silent, #norecord, #stage, /echo", "/tupenter help prefixes"));
         helpLine(navRow("scripts", "the every-tick Scripts tab", "/tupenter help scripts"));
         helpLine(navRow("settings", "read or change any setting from chat", "/tupenter help settings"));
-        helpLine(navRow("/tupenter menu", "open the settings; add scripting, customcommands or scripts to land on that tab (/tupenter customcommands is a shortcut)", "/tupenter menu"));
+        helpLine(navRow("/tupenter menu", "open the settings; add scripting, customcommands or scripts to land on that tab, or any mod's id for its settings", "/tupenter menu"));
         helpLine("§8Anything by name: /tupenter help <command | function | directive | variable> — e.g. help echo, help blockset, help local");
         helpLine(Component.literal("Quick taste: ").withStyle(ChatFormatting.GRAY).append(suggestLink(taste, taste)));
         endHelpPage();
@@ -3193,7 +3234,7 @@ public class TupenterModClient implements ClientModInitializer {
                     "§7/tupenter settings <name> reset§r puts it back to its default.",
                     "§7Values:§r true or false (on/off works too) · an option name like §ftoggle§r · a number in range · a Resend Speed like §f3/tick§r (3 per tick) or §f1/4ticks§r (1 every 4 ticks)",
                     "§7From scripts too:§r a setting change is a command like any other, so a custom command can flip one: /customcommand add fast = /tupenter settings resend_speed 5/tick",
-                    "§7No Cloth Config needed:§r everything on the settings screen works from here. /tupenter menu opens the screen itself (add scripting, customcommands or scripts for that tab).",
+                    "§7No Cloth Config needed:§r everything on the settings screen works from here. /tupenter menu opens the screen itself (add scripting, customcommands or scripts for that tab), and /tupenter menu <mod id> opens any other mod's settings.",
             };
             case "scripts" -> new String[]{
                     "§bTick scripts (Mod Menu → Tupenter → Scripts):",
@@ -3243,7 +3284,7 @@ public class TupenterModClient implements ClientModInitializer {
             case "tupenter" -> new String[]{
                     "§b/tupenter — mod control:",
                     "§7settings [name] [value|reset]§r: read or change any setting from chat, Tab completes names and values (see /tupenter help settings)",
-                    "§7menu [scripting|customcommands|scripts]§r: open the settings screen, on that tab",
+                    "§7menu [scripting|customcommands|scripts]§r: open the settings screen, on that tab · §7menu <mod id>§r: open any mod's own settings screen, as Mod Menu would (Tab lists the mods that have one)",
                     "§7running§r — armed tick scripts + running instances, each with an id and a clickable [abort]; §7running hud§r toggles the same list as an on-screen panel that survives chat spam",
                     "§7abort <id>§r — stop one by its id: a running instance is killed; an armed tick script is switched OFF (its Mod Menu toggle). §7abort <name>§r switches off a named tick script. §7abort§r alone stops everything + disables tick scripts (panic switch)",
                     "§7scripts§r — what's armed in THIS world · §7scripts enable|disable§r — master on/off (no name), or arm/disarm one by §fname§r",
