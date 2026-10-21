@@ -82,6 +82,30 @@ public final class ConfigScreenAccess {
         return true;
     }
 
+    // ---- other mods' config screens, through Mod Menu ----
+
+    /** A mod whose config screen should open on the next tick, or null. */
+    private static String pendingModId;
+
+    /** Can other mods' config screens be found? Only through Mod Menu, which is optional. */
+    public static boolean modMenuAvailable() {
+        return FabricLoader.getInstance().isModLoaded("modmenu");
+    }
+
+    /** Ids of the mods with a config screen (empty without Mod Menu). */
+    public static java.util.List<String> modsWithConfigScreens() {
+        return modMenuAvailable() ? ModConfigScreens.modIds() : java.util.List.of();
+    }
+
+    public static boolean hasConfigScreen(String modId) {
+        return modMenuAvailable() && ModConfigScreens.has(modId);
+    }
+
+    /** Open that mod's config screen on the next tick (see {@link #open} for why not now). */
+    public static void openModLater(String modId) {
+        pendingModId = modId;
+    }
+
     /** Client start-up: hooks that only make sense with Cloth present. */
     public static void install() {
         if (isAvailable()) {
@@ -91,6 +115,11 @@ public final class ConfigScreenAccess {
 
     /** Called once per client tick; opens a screen that {@link #open} asked for. */
     public static void tickPendingOpen() {
+        if (pendingModId != null) {
+            String modId = pendingModId;
+            pendingModId = null;
+            openModNow(modId);
+        }
         if (pendingTab < 0) {
             return;
         }
@@ -105,6 +134,36 @@ public final class ConfigScreenAccess {
             if (scriptId != null || command != null) {
                 TupenterConfigScreen.focusRow(scriptId, command);
             }
+        }
+    }
+
+    /**
+     * The mod's own factory builds the screen, so it can fail or make nothing;
+     * either way say so in chat rather than let a mod's bug take the game down.
+     * Closing the screen comes back to the game (no parent).
+     */
+    private static void openModNow(String modId) {
+        Minecraft client = Minecraft.getInstance();
+        String name = FabricLoader.getInstance().getModContainer(modId)
+                .map(mod -> mod.getMetadata().getName()).orElse(modId);
+        net.minecraft.client.gui.screens.Screen screen;
+        try {
+            screen = ModConfigScreens.create(modId, null);
+        } catch (Throwable failure) {
+            tell(client, name + "'s config screen failed to open: " + failure);
+            return;
+        }
+        if (screen == null) {
+            tell(client, name + " has no config screen to open.");
+            return;
+        }
+        client.setScreen(screen);
+    }
+
+    private static void tell(Minecraft client, String message) {
+        if (client.player != null) {
+            client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(message)
+                    .withStyle(net.minecraft.ChatFormatting.RED));
         }
     }
 }
