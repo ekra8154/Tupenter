@@ -124,6 +124,45 @@ class ScriptExecutorTest {
         assertEquals(List.of("/time set day", "Have fun!"), sender.sent);
     }
 
+    /**
+     * A client-side command prints into chat right inside the send, so the
+     * client asks isSendingSilently() at that moment: true for a #silent
+     * statement, false for its neighbours, and false again once it's sent.
+     */
+    @Test
+    void sendingSilentlyIsTrueExactlyDuringASilentSend() {
+        ScriptExecutor[] holder = new ScriptExecutor[1];
+        List<String> seen = new ArrayList<>();
+        ScriptExecutor.PacketSender sender = new ScriptExecutor.PacketSender() {
+            @Override
+            public void sendCommand(String command) {
+                seen.add(command + "=" + holder[0].isSendingSilently());
+            }
+
+            @Override
+            public void sendChat(String message) {
+            }
+
+            @Override
+            public void error(String message) {
+            }
+
+            @Override
+            public void info(String message) {
+            }
+        };
+        holder[0] = new ScriptExecutor(sender, ScriptExecutor.limits(() -> 10, () -> 1000, () -> 8));
+        holder[0].submit(Script.ofStatements("x", List.of(
+                new Script.SendStatement("infinitedance enderman enable", Script.Kind.COMMAND, true),
+                new Script.SendStatement("say here", Script.Kind.COMMAND, false)
+        ), Script.HistoryMode.NORMAL));
+        holder[0].tick();
+
+        assertEquals(List.of("infinitedance enderman enable=true", "say here=false"), seen);
+        assertFalse(holder[0].isSendingSilently(), "nothing is being sent now");
+        assertTrue(holder[0].isSilenceActive(), "the server-reply grace window is a separate thing and still open");
+    }
+
     @Test
     void mixedSilenceOnlyTriggersOnSilentStatements() {
         RecordingSender sender = new RecordingSender();
@@ -346,6 +385,69 @@ class ScriptExecutorTest {
         return new ScriptParser.Options(true, NumberMathMode.AUTO_DETECT, java.util.Map.of(),
                 true, true, true, true, 100, 1000, new java.util.Random(42), store, store)
                 .withLazyExecution(true);
+    }
+
+    /** Sends a line through the lazy parser and executor, recording which sends were #silent. */
+    private static List<String> runRecordingSilence(String line, List<String> errors) {
+        List<String> sent = new ArrayList<>();
+        ScriptExecutor[] holder = new ScriptExecutor[1];
+        holder[0] = new ScriptExecutor(new ScriptExecutor.PacketSender() {
+            @Override
+            public void sendCommand(String command) {
+                sent.add(command + (holder[0].isSendingSilently() ? " (silent)" : ""));
+            }
+
+            @Override
+            public void sendChat(String message) {
+            }
+
+            @Override
+            public void error(String message) {
+                errors.add(message);
+            }
+
+            @Override
+            public void info(String message) {
+            }
+        }, ScriptExecutor.limits(() -> 16, () -> 1000, () -> 8));
+        ScriptParser.ParseResult result = ScriptParser.parse(line, lazyOptions(new SessionVariableStore()));
+        if (result.error() != null) {
+            errors.add(result.error());
+            return sent;
+        }
+        holder[0].submit(result.script());
+        for (int i = 0; i < 20 && !holder[0].isIdle(); i++) {
+            holder[0].tick();
+        }
+        return sent;
+    }
+
+    /**
+     * A bare #silent heading a body silences that whole body, the way it does
+     * heading a line. It used to throw "only works at the start of the line"
+     * in any #while/#repeat/#if body.
+     */
+    @Test
+    void aBareSilentHeadingABodySilencesTheBody() {
+        List<String> errors = new ArrayList<>();
+        assertEquals(List.of("say hi (silent)", "say there (silent)", "say hi (silent)", "say there (silent)"),
+                runRecordingSilence("#set n = 2 && #while ($n$ > 0) (#silent /say hi && /say there && #set $n$ = $n$ - 1)", errors));
+        assertEquals(List.of("say hi (silent)", "say hi (silent)"), runRecordingSilence("#repeat 2 (#silent /say hi)", errors));
+        assertEquals(List.of("say yes (silent)", "say after"),
+                runRecordingSilence("#if (1 > 0) (#silent /say yes) #else (/say no) && /say after", errors),
+                "only the body it heads, not what follows the #if");
+        assertEquals(List.of("say no (silent)"),
+                runRecordingSilence("#if (1 < 0) (/say yes) #else (#s /say no)", errors), "#s works too, in an #else body");
+        assertEquals(List.of(), errors);
+    }
+
+    @Test
+    void aBareSilentMidChainStillSaysToWrapIt() {
+        List<String> errors = new ArrayList<>();
+        runRecordingSilence("#repeat 2 (/say a && #silent /say b)", errors);
+        assertEquals(1, errors.size(), errors.toString());
+        assertTrue(errors.get(0).contains("or of a body"), errors.get(0));
+        assertTrue(errors.get(0).contains("#silent (/give @s stick)"), errors.get(0));
     }
 
     @Test

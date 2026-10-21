@@ -754,10 +754,34 @@ public final class ChatInputStyler {
                 case DIRECTIVE -> styleDirective(text, styles, segment, depth);
                 case COMMAND -> styleCommand(text, styles, segment, depth);
             }
+            if (s > 0) {
+                markMidChainSilent(text, styles, segment);
+            }
             if (s + 1 < segments.size()) {
                 int gapStart = segment.end();
                 fill(styles, gapStart, gapStart + 2, SEPARATOR); // the &&
             }
+        }
+    }
+
+    /**
+     * A bare #silent (no group) after an && is an error to the parser: it only
+     * heads a line or a body, and mid-chain has to say what it silences with
+     * #silent (...). Red here too, so the editor agrees before you run it.
+     */
+    private static void markMidChainSilent(String text, Style[] styles, Segment segment) {
+        int at = skipWhitespace(text, segment.textStart());
+        int wordEnd = at;
+        while (wordEnd < segment.end() && !Character.isWhitespace(text.charAt(wordEnd)) && text.charAt(wordEnd) != '(') {
+            wordEnd++;
+        }
+        String word = text.substring(at, wordEnd).toLowerCase(java.util.Locale.ROOT);
+        if (!word.equals("#silent") && !word.equals("#s")) {
+            return;
+        }
+        int next = skipWhitespace(text, wordEnd);
+        if (next < segment.end() && text.charAt(next) != '(') {
+            fill(styles, at, wordEnd, ERROR);
         }
     }
 
@@ -1044,6 +1068,11 @@ public final class ChatInputStyler {
         String dir = full.substring(rest, wordEnd).toLowerCase(java.util.Locale.ROOT);
         if (HEADER_EXPR_DIRECTIVES.contains(dir)) {
             styleScannerHeader(full, styles, rest, wordEnd, segment.end(), dir, depth);
+            if (dir.equals("#elseif")) {
+                // a statement of its own: an && before it ended the #if (a
+                // chained one is styled inside its #if, never reaching here)
+                fill(styles, rest, wordEnd, ERROR);
+            }
             return;
         }
         styleDirectiveCore(full, styles, rest, segment.end(), depth);
@@ -1059,6 +1088,28 @@ public final class ChatInputStyler {
     private static void styleScannerHeader(String full, Style[] styles, int wordStart, int wordEnd,
                                            int end, String directive, int depth) {
         fill(styles, wordStart, wordEnd, DIRECTIVE_WORD);
+        if (directive.equals("#if") || directive.equals("#elseif")) {
+            // An #if chain is one statement: #if (c) (body) #elseif (c) (body)
+            // #else (body). This link ends where the next one starts. Without
+            // the cut, "the last group" was the #else's body, so this link's
+            // own body (and the #else word) were painted as condition.
+            int next = nextElseLink(full, wordEnd, end);
+            if (next >= 0) {
+                styleScannerHeader(full, styles, wordStart, wordEnd, trimEnd(full, wordEnd, next), directive, depth);
+                int nextWordEnd = next;
+                while (nextWordEnd < end && !Character.isWhitespace(full.charAt(nextWordEnd))
+                        && full.charAt(nextWordEnd) != '(') {
+                    nextWordEnd++;
+                }
+                String word = full.substring(next, nextWordEnd).toLowerCase(java.util.Locale.ROOT);
+                if (word.equals("#elseif")) {
+                    styleScannerHeader(full, styles, next, nextWordEnd, end, "#elseif", depth);
+                } else {
+                    styleElse(full, styles, next, nextWordEnd, end, depth);
+                }
+                return;
+            }
+        }
         int bodyOpen = lastTopLevelGroupOpen(full, wordEnd, end);
         int headerEnd = bodyOpen >= 0 ? bodyOpen : end;
         while (headerEnd > wordEnd && Character.isWhitespace(full.charAt(headerEnd - 1))) {
@@ -1093,6 +1144,70 @@ public final class ChatInputStyler {
                 styleStatements(full, bodyOpen + 1, close, styles, depth + 1);
             }
         }
+    }
+
+    /** {@code #else (body)}: the word, then its body as statements. */
+    private static void styleElse(String full, Style[] styles, int wordStart, int wordEnd, int end, int depth) {
+        fill(styles, wordStart, wordEnd, DIRECTIVE_WORD);
+        int open = skipWhitespace(full, wordEnd);
+        if (open >= end || full.charAt(open) != '(') {
+            return; // still being typed
+        }
+        int close = matchingClose(full, open, end);
+        if (close < 0) {
+            styles[open] = ERROR;
+            return;
+        }
+        styles[open] = GROUP_PAREN;
+        styles[close] = GROUP_PAREN;
+        styleStatements(full, open + 1, close, styles, depth + 1);
+    }
+
+    /**
+     * Where the next link of an #if chain starts in [from, end): the '#' of a
+     * top-level #elseif or #else (not inside a group, marker or quotes), or -1.
+     */
+    private static int nextElseLink(String text, int from, int end) {
+        boolean marker = false;
+        boolean quoted = false;
+        int depth = 0;
+        for (int i = from; i < end; i++) {
+            char c = text.charAt(i);
+            if (c == '\\') {
+                i++;
+            } else if (c == '$') {
+                marker = !marker;
+            } else if (marker) {
+                continue;
+            } else if (c == '"') {
+                quoted = !quoted;
+            } else if (quoted) {
+                continue;
+            } else if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth = Math.max(0, depth - 1);
+            } else if (c == '#' && depth == 0
+                    && (Character.isWhitespace(text.charAt(i - 1)) || text.charAt(i - 1) == ')')) {
+                int w = i + 1;
+                while (w < end && Character.isLetter(text.charAt(w))) {
+                    w++;
+                }
+                String word = text.substring(i, w).toLowerCase(java.util.Locale.ROOT);
+                if (word.equals("#else") || word.equals("#elseif")) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** {@code end} pulled back past trailing whitespace, not before {@code from}. */
+    private static int trimEnd(String text, int from, int end) {
+        while (end > from && Character.isWhitespace(text.charAt(end - 1))) {
+            end--;
+        }
+        return end;
     }
 
     /** End index of a loop variable token at {@code from} ($x$ or bare x), bounded by {@code end}. */
@@ -1178,8 +1293,12 @@ public final class ChatInputStyler {
                     // After only prefixes (#silent #local x = ...) it's fine.
                     String directive = full.substring(i, word).toLowerCase(java.util.Locale.ROOT);
                     boolean midStatement = contentSeen && STATEMENT_STARTERS.contains(directive);
+                    // and the reverse: #else/#elseif only continue an #if, so one
+                    // that STARTS a statement (an && before it ended the #if) is
+                    // orphaned, and the parser rejects it
+                    boolean orphanElse = !contentSeen && (directive.equals("#else") || directive.equals("#elseif"));
                     Style wordStyle = LINE_MODIFIERS.contains(directive) ? PREFIX_WORD : DIRECTIVE_WORD;
-                    fill(styles, i, word, midStatement ? ERROR : wordStyle);
+                    fill(styles, i, word, midStatement || orphanElse ? ERROR : wordStyle);
                     if (!PREFIX_WORDS.contains(directive)) {
                         contentSeen = true;
                     }
