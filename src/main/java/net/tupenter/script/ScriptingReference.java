@@ -550,7 +550,7 @@ public final class ScriptingReference {
 
             | Prefix | Effect |
             |---|---|
-            | `#silent` | suppress server feedback for the line |
+            | `#silent` | suppress command feedback for the line (errors and `/echo` still show) |
             | `#silent (a && b)` | …or for just part of it |
             | `#norecord` | keep the line out of resend history |
             | `#record` | force it into history |
