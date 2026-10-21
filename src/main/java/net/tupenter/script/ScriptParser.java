@@ -353,6 +353,12 @@ public final class ScriptParser {
         if (word.startsWith(Comments.MARK) && word.length() > Comments.MARK.length()) {
             message += " — for a comment, leave a space after ## (## " + word.substring(Comments.MARK.length()) + ")";
         }
+        String lower = word.toLowerCase(Locale.ROOT);
+        if (lower.equals("#else") || lower.equals("#elseif")) {
+            // reached as a statement of its own: an && before it ended the #if
+            message = word + " continues an #if, so it goes right after the #if's body with no && before it: "
+                    + "#if (x) (...) " + lower + (lower.equals("#elseif") ? " (y) (...)" : " (...)");
+        }
         return message;
     }
 
@@ -846,6 +852,14 @@ public final class ScriptParser {
             if (++depth > MAX_NESTING_DEPTH) {
                 throw new ParseAbort("Scripts can't nest deeper than " + MAX_NESTING_DEPTH + " levels");
             }
+            // a bare #silent heading a body (#while (...) (#silent /a && /b))
+            // silences that whole body, as it does at the start of a line
+            String silencedBody = bodyAfterSilentPrefix(text);
+            if (silencedBody != null) {
+                requireSilentEnabled(options);
+                silentDepth++;
+                text = silencedBody;
+            }
             try {
                 List<Stmt> statements = scanStatements(text, options.chainingEnabled());
                 if (statements.size() > 1) {
@@ -860,6 +874,9 @@ public final class ScriptParser {
                 }
             } finally {
                 depth--;
+                if (silencedBody != null) {
+                    silentDepth--;
+                }
             }
         }
 
@@ -1979,6 +1996,22 @@ public final class ScriptParser {
         return statements;
     }
 
+    /**
+     * The rest of {@code text} when it starts with a bare #silent (or #s)
+     * prefix, or null. "#silent (...)" is the group form instead, handled as a
+     * statement, and a #silent with nothing after it has nothing to silence.
+     */
+    private static String bodyAfterSilentPrefix(String text) {
+        String trimmed = text.stripLeading();
+        String word = readWord(trimmed, 0).toLowerCase(Locale.ROOT);
+        if (!word.equals(SILENT) && !word.equals("#s")) {
+            return null;
+        }
+        String rest = trimmed.substring(word.length());
+        String after = rest.stripLeading();
+        return after.isEmpty() || after.startsWith("(") || after.startsWith("&&") ? null : rest;
+    }
+
     private static String readWord(String text, int from) {
         int end = from;
         while (end < text.length() && !Character.isWhitespace(text.charAt(end)) && text.charAt(end) != '(') {
@@ -2067,7 +2100,7 @@ public final class ScriptParser {
         if (word.equals(SILENT)) {
             List<int[]> silentGroups = findTopLevelGroups(rest);
             if (silentGroups.isEmpty()) {
-                throw new ParseAbort("#silent without (...) only works at the start of the line — mid-chain, wrap statements: #silent (/give @s stick)");
+                throw new ParseAbort("#silent without (...) only works at the start of the line or of a body, like #while (...) (#silent /say hi). Mid-chain, wrap statements: #silent (/give @s stick)");
             }
             int[] group = silentGroups.get(0);
             if (!rest.substring(0, group[0]).trim().isEmpty()

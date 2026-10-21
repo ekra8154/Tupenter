@@ -1347,6 +1347,18 @@ class ScriptParserTest {
         assertTrue(result.error().contains("Unknown directive"));
     }
 
+    /** An && before #else ends the #if, so #else arrives alone: say that, not just "unknown". */
+    @Test
+    void anElseAfterAndAndSaysWhy() {
+        ScriptParser.ParseResult result = parse("#if (true) (/say a) && #else (/say b)");
+        assertNotNull(result.error());
+        assertTrue(result.error().contains("#else continues an #if"), result.error());
+        assertTrue(result.error().contains("no && before it"), result.error());
+        ScriptParser.ParseResult elseif = parse("#if (true) (/say a) && #elseif (false) (/say b)");
+        assertNotNull(elseif.error());
+        assertTrue(elseif.error().contains("#elseif continues an #if"), elseif.error());
+    }
+
     @Test
     void whileNeedsLazyExecution() {
         // the eager test harness can't run a cross-tick loop

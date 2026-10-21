@@ -46,8 +46,10 @@ public class MixinClientPacketListener {
 
     @Inject(method = "handleSystemChat", at = @At("HEAD"), cancellable = true)
     private void onHandleSystemChat(ClientboundSystemChatPacket packet, CallbackInfo ci) {
-        // #silent scripts suppress feedback for their whole run (plus grace)
-        boolean shouldSuppress = TupenterModClient.isScriptSilenceActive();
+        // #silent scripts suppress feedback for their whole run (plus grace),
+        // except errors: a failed command still says so
+        boolean shouldSuppress = TupenterModClient.isScriptSilenceActive()
+                && !TupenterModClient.isErrorMessage(packet.content());
 
         if (!shouldSuppress && TupenterModClient.isFiring) {
             shouldSuppress = switch (TupenterConfig.INSTANCE.suppressFeedback) {

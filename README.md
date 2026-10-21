@@ -129,7 +129,7 @@ Waiting does not prevent future commands from being run concurrently. By default
 #unstage 2                                       (drop the newest 2 resend-history entries)
 ```
 
-`#silent` hides things on *your* screen: the command's feedback, and the notices Tupenter prints when a `#set` creates or updates a variable. The commands still run normally, and anything other players would see still reaches them, like the feedback from a /setblock command.
+`#silent` hides things on *your* screen: the command's feedback (client-side commands from other mods included), and the notices Tupenter prints when a `#set` creates or updates a variable. Errors still show, so a failed command still tells you, and so does `/echo`, since printing is its whole job. The commands still run normally, and anything other players would see still reaches them, like the feedback from a /setblock command.
 
 ### Make your own commands
 
