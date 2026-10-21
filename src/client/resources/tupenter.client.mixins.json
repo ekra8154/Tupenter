@@ -9,6 +9,7 @@
 		"MixinClientSuggestionProvider",
 		"ChatComponentAccessor",
 		"MixinChatComponentHistory",
+		"MixinChatComponentSilence",
 		"MixinChatScreen",
 		"EditBoxAccessor",
 		"MixinEditBox"

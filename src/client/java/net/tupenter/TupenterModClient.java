@@ -227,6 +227,55 @@ public class TupenterModClient implements ClientModInitializer {
         return SCRIPT_EXECUTOR.isSilenceActive();
     }
 
+    /** Set while Tupenter prints something #silent must not hide (/echo: printing is its whole job). */
+    private static boolean chatPassThrough;
+
+    /** Run {@code print} so that what it adds to chat gets past #silent. */
+    public static void printPastSilence(Runnable print) {
+        boolean was = chatPassThrough;
+        chatPassThrough = true;
+        try {
+            print.run();
+        } finally {
+            chatPassThrough = was;
+        }
+    }
+
+    /**
+     * Whether a message a client-side command is putting in chat right now is
+     * held back by #silent: only while a #silent statement is being sent, and
+     * never an error or something printed on purpose (/echo).
+     */
+    public static boolean silencesClientMessage(Component message) {
+        return SCRIPT_EXECUTOR.isSendingSilently() && !chatPassThrough && !isErrorMessage(message);
+    }
+
+    /**
+     * Red is how vanilla and Fabric mark a failure (both wrap the message in
+     * a red style), so it's how #silent tells an error it must still show.
+     */
+    public static boolean isErrorMessage(Component message) {
+        net.minecraft.network.chat.TextColor color = message.getStyle().getColor();
+        if (color == null && message.getString().equals(siblingText(message))) {
+            // an empty wrapper around the real text: the colour is on the first part
+            color = message.getSiblings().get(0).getStyle().getColor();
+        }
+        return color != null && (color.equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.RED))
+                || color.equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.DARK_RED)));
+    }
+
+    /** The text of a component's parts after its own, or null when it has none. */
+    private static String siblingText(Component message) {
+        if (message.getSiblings().isEmpty()) {
+            return null;
+        }
+        StringBuilder text = new StringBuilder();
+        for (Component sibling : message.getSiblings()) {
+            text.append(sibling.getString());
+        }
+        return text.toString();
+    }
+
     private static final Random SCRIPT_RANDOM = new Random();
 
     // Variable system (docs/SCRIPTING_DESIGN.md §5.3-5.4). Resolution order:
@@ -3475,7 +3524,8 @@ public class TupenterModClient implements ClientModInitializer {
         if (text == null) {
             return 0;
         }
-        context.getSource().sendFeedback(Component.literal(text).withStyle(ChatFormatting.GRAY));
+        // /echo prints even inside #silent: that's what it's for
+        printPastSilence(() -> context.getSource().sendFeedback(Component.literal(text).withStyle(ChatFormatting.GRAY)));
         return 1;
     }
 
@@ -3491,6 +3541,12 @@ public class TupenterModClient implements ClientModInitializer {
 
     /** Shown when a custom command is run with too few args: its &-colored description + signature. */
     public static int showAliasUsage(String name, net.tupenter.script.AliasDefinition definition, FabricClientCommandSource source) {
+        // missing arguments are a mistake to fix, so this shows through #silent like an error
+        printPastSilence(() -> showAliasUsageLines(name, definition, source));
+        return 1;
+    }
+
+    private static void showAliasUsageLines(String name, net.tupenter.script.AliasDefinition definition, FabricClientCommandSource source) {
         if (!definition.description().isEmpty()) {
             source.sendFeedback(Component.literal(applyAmpersandColors(definition.description())).withStyle(ChatFormatting.GRAY));
         }
@@ -3498,7 +3554,6 @@ public class TupenterModClient implements ClientModInitializer {
         String usage = "/" + name + (declarations.isEmpty() ? "" : " " + declarations);
         source.sendFeedback(Component.literal("usage: ").withStyle(ChatFormatting.DARK_GRAY)
                 .append(Component.literal(usage).withStyle(ChatFormatting.YELLOW)));
-        return 1;
     }
 
     /** &a-style color codes for /echo (translated to §); \& is a literal ampersand. */
