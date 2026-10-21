@@ -81,6 +81,8 @@ public final class ScriptExecutor {
     private final Deque<Instance> running = new ArrayDeque<>();
     private int budgetUsedThisTick;
     private int silenceGraceTicks;
+    /** True for exactly the duration of sending a #silent statement (see isSendingSilently). */
+    private boolean sendingSilently;
     private long clock; // last world game-time seen — the gametime #wait clock
     private int nextId = 1; // per-session id assigned to each running instance ("PID")
 
@@ -210,6 +212,16 @@ public final class ScriptExecutor {
      */
     public boolean isSilenceActive() {
         return silenceGraceTicks > 0;
+    }
+
+    /**
+     * True only while a #silent statement is being sent. A client-side
+     * command (another mod's, or Tupenter's own) runs right there, inside the
+     * send, and prints straight into chat with no server reply to catch, so
+     * this is the moment its output can be held back.
+     */
+    public boolean isSendingSilently() {
+        return sendingSilently;
     }
 
     public boolean isIdle() {
@@ -399,10 +411,15 @@ public final class ScriptExecutor {
                         if (statement.silent()) {
                             silenceGraceTicks = SILENCE_GRACE_TICKS;
                         }
-                        if (statement.kind() == Script.Kind.COMMAND) {
-                            sender.sendCommand(statement.content());
-                        } else {
-                            sender.sendChat(statement.content());
+                        sendingSilently = statement.silent();
+                        try {
+                            if (statement.kind() == Script.Kind.COMMAND) {
+                                sender.sendCommand(statement.content());
+                            } else {
+                                sender.sendChat(statement.content());
+                            }
+                        } finally {
+                            sendingSilently = false;
                         }
                     }
                     case WAIT -> {

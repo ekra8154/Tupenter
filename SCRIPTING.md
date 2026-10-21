@@ -348,7 +348,7 @@ transition happens.
 
 | Prefix | Effect |
 |---|---|
-| `#silent` | suppress server feedback for the line |
+| `#silent` | suppress command feedback for the line (errors and `/echo` still show) |
 | `#silent (a && b)` | …or for just part of it |
 | `#norecord` | keep the line out of resend history |
 | `#record` | force it into history |
@@ -553,7 +553,9 @@ hide command feedback — the whole line, or just one group
 ```
 
 - Two shapes: prefix the LINE, or wrap one (group) mid-chain — the composed example mutes the give but not the say.
-- Also mutes #set notices. Prefixes combine: #norecord #silent /say hi.
+- Heading a body works like heading a line: #while (...) (#silent /say hi && /say there) mutes the whole body. Mid-chain it needs the group form.
+- Also mutes #set notices, and the output of client-side commands (other mods' too). Prefixes combine: #norecord #silent /say hi.
+- Still shows: errors (a failed command says so) and /echo, whose whole job is to print.
 
 ```
 #silent /time set day
