@@ -216,7 +216,8 @@ After downloading the mod, it will already be supplied with a list of both custo
   completing the names and then each one's values, so every setting works
   without opening the screen (or without Cloth Config at all)
 - **`/tupenter menu`** opens the settings screen from chat; add `scripting`,
-  `customcommands` or `scripts` to land on that tab
+  `customcommands` or `scripts` to land on that tab, or any mod's id
+  (`/tupenter menu sodium`) to open that mod's settings, as Mod Menu would
 - Every feature has an on/off switch in Mod Menu and in `/tupenter settings`
 
 ## Documentation
