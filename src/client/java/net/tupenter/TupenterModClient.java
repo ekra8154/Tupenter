@@ -956,6 +956,19 @@ public class TupenterModClient implements ClientModInitializer {
         return applyArmedByName(context, enable, enable ? "Enabled" : "Disabled");
     }
 
+    /**
+     * /tupenter scripts toggle &lt;name&gt;: off if any script by that name is on
+     * in this world, otherwise on. Several scripts can share a name (a global and
+     * a world one), so "any on" decides, and they all end up the same.
+     */
+    private static int runToggleArmedByName(CommandContext<FabricClientCommandSource> context) {
+        String name = StringArgumentType.getString(context, "name");
+        String worldKey = currentWorldKey();
+        boolean anyOn = worldKey != null && TupenterConfig.INSTANCE.scriptsByName(worldKey, name).stream()
+                .anyMatch(TupenterConfig.ScriptRef::enabled);
+        return runSetArmedByName(context, !anyOn); // reports "not in a world" / "no script named" itself
+    }
+
     /** /tupenter abort &lt;name&gt; — switch a named tick script OFF (same as disable, under the abort verb). */
     private static int runAbortByName(CommandContext<FabricClientCommandSource> context) {
         return applyArmedByName(context, false, "Aborted");
@@ -964,15 +977,16 @@ public class TupenterModClient implements ClientModInitializer {
     private static int applyArmedByName(CommandContext<FabricClientCommandSource> context, boolean enable, String verb) {
         String name = StringArgumentType.getString(context, "name");
         String worldKey = currentWorldKey();
+        // these two are failures, so errors: they still show under #silent,
+        // where a misspelt name would otherwise do nothing without a word
         if (worldKey == null) {
-            context.getSource().sendFeedback(Component.literal("Not in a world, so there is nothing to arm.").withStyle(ChatFormatting.GRAY));
+            context.getSource().sendError(Component.literal("Not in a world, so there is nothing to arm."));
             return 0;
         }
         java.util.List<TupenterConfig.ScriptRef> matches = TupenterConfig.INSTANCE.scriptsByName(worldKey, name);
         if (matches.isEmpty()) {
-            context.getSource().sendFeedback(Component.literal(
-                    "No tick script named '" + name + "' here. /tupenter scripts list shows names, /tupenter running lists ids (only named scripts toggle by name).")
-                    .withStyle(ChatFormatting.GRAY));
+            context.getSource().sendError(Component.literal(
+                    "No tick script named '" + name + "' here. /tupenter scripts list shows names, /tupenter running lists ids (only named scripts toggle by name)."));
             return 0;
         }
         int changed = 0;
@@ -1561,7 +1575,13 @@ public class TupenterModClient implements ClientModInitializer {
                                             .executes(context -> runScriptsMasterCommand(context, false)) // no name = master OFF (all)
                                             .then(argument("name", StringArgumentType.word())
                                                     .suggests(TupenterModClient::suggestScriptNames)
-                                                    .executes(context -> runSetArmedByName(context, false)))))
+                                                    .executes(context -> runSetArmedByName(context, false))))
+                                    // the same command both ways: bind it once, press it to flip
+                                    .then(literal("toggle")
+                                            .executes(context -> runScriptsMasterCommand(context, !TupenterConfig.INSTANCE.tickScriptsEnabled))
+                                            .then(argument("name", StringArgumentType.word())
+                                                    .suggests(TupenterModClient::suggestScriptNames)
+                                                    .executes(TupenterModClient::runToggleArmedByName))))
                             // Only the two LIST tabs get a name. General and
                             // Scripting are plain option pages you land on
                             // anyway with a bare /tupenter menu, so naming them
@@ -1611,6 +1631,11 @@ public class TupenterModClient implements ClientModInitializer {
                                     .then(argument("name", StringArgumentType.word())
                                             .suggests(TupenterModClient::suggestScriptNames)
                                             .executes(context -> runSetArmedByName(context, false))))
+                            .then(literal("toggle")
+                                    .executes(context -> runScriptsMasterCommand(context, !TupenterConfig.INSTANCE.tickScriptsEnabled))
+                                    .then(argument("name", StringArgumentType.word())
+                                            .suggests(TupenterModClient::suggestScriptNames)
+                                            .executes(TupenterModClient::runToggleArmedByName)))
                             .then(literal("reference")
                                     .executes(TupenterModClient::runReferenceCommand))
                             .then(literal("vars")
@@ -3243,10 +3268,10 @@ public class TupenterModClient implements ClientModInitializer {
                     "§7Events are edges:§r there's no callback — you test a one-tick boolean. §fclient.just_died§r / §fclient.just_respawned§r fire the tick you die / come back, §fworld.just_joined§r on your first pass in a world, §fclient.keypress.<key>§r on a press. #if (client.just_died) (/echo died at $client.pos$).",
                     "§7Guard them:§r #if ($client.nbt.Health$ < 6) (/give @s totem_of_undying) — unguarded commands flood multiplayer chat.",
                     "§7#wait works inside:§r the loop resumes after it, so #wait paces a script (/effect … && #wait 3s) and $markers$ after a wait re-read live state. #while is allowed too.",
-                    "§7Name them:§r start a script with §fname =§r (like a custom command, no params): restock = /clear && #wait 1s. Then toggle from chat: /tupenter scripts enable|disable restock.",
+                    "§7Name them:§r start a script with §fname =§r (like a custom command, no params): restock = /clear && #wait 1s. Then flip it from chat: /tupenter scripts toggle restock (one command both ways, handy on a keybind), or enable|disable restock.",
                     "§7Live tuning:§r reference $maxy$ in a script, change it anytime with #set $maxy$ = 80",
                     "§7Arming is PER WORLD:§r Global scripts are shared definitions you arm world-by-world; World scripts exist only in the world you're in. The Global/World button beside a script's On/Off switches it. A world you never configured runs NOTHING, so nukeOnDeath stays off on your survival server.",
-                    "§7Status:§r /tupenter scripts list: what's armed here · /tupenter scripts opens the tab · /tupenter running: armed loops + their ids · /tupenter abort <id|name> switches one OFF · /tupenter scripts enable|disable (no name): master on/off, or with a §fname§r toggle just that one",
+                    "§7Status:§r /tupenter scripts list: what's armed here · /tupenter scripts opens the tab · /tupenter running: armed loops + their ids · /tupenter abort <id|name> switches one OFF · /tupenter scripts enable|disable|toggle (no name): master on/off, or with a §fname§r just that one",
                     "§7Errors report once and pause that script until edited (or re-enabled) · tick scripts never touch resend history and never print #set notices.",
                     "§7Panic:§r /tupenter abort — also flips the master toggle off",
             };
@@ -3286,7 +3311,7 @@ public class TupenterModClient implements ClientModInitializer {
                     "§7menu [scripting|customcommands|scripts]§r: open the settings screen, on that tab · §7menu <mod id>§r: open any mod's own settings screen, as Mod Menu would (Tab lists the mods that have one)",
                     "§7running§r — armed tick scripts + running instances, each with an id and a clickable [abort]; §7running hud§r toggles the same list as an on-screen panel that survives chat spam",
                     "§7abort <id>§r — stop one by its id: a running instance is killed; an armed tick script is switched OFF (its Mod Menu toggle). §7abort <name>§r switches off a named tick script. §7abort§r alone stops everything + disables tick scripts (panic switch)",
-                    "§7scripts§r — what's armed in THIS world · §7scripts enable|disable§r — master on/off (no name), or arm/disarm one by §fname§r",
+                    "§7scripts§r: what's armed in THIS world · §7scripts enable|disable|toggle§r: master on/off (no name), or arm/disarm one by §fname§r. toggle flips it, so the same command turns it on and off",
                     "§7vars [group]§r — variables overview, or one group with live values",
                     "§7var save <name>§r — make a #set variable persistent · §7var delete <name>§r — remove it",
                     "§7dump [client|target] [path]§r — BROWSE entity NBT: click a branch to open it, click a value to put its $variable$ in your chat bar, breadcrumb walks back up (the data behind client.nbt.* / client.target.nbt.*)",

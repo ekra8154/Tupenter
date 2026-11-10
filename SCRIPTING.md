@@ -312,7 +312,8 @@ you made it. The Global/World button beside a script's On/Off moves
 it between the two. A world you never configured runs nothing.
 
 Give a script a name by starting it with `name =`, then toggle it
-from chat with `/tupenter scripts enable|disable <name>`.
+from chat with `/tupenter scripts enable|disable <name>`, or flip it
+with `/tupenter scripts toggle <name>` (the same command both ways).
 
 Every setting on the settings screen is also a command,
 `/tupenter settings <name> <value>`, so a script or a custom command
