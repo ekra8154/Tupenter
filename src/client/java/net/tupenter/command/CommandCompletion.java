@@ -7,7 +7,7 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
 import net.tupenter.TupenterModClient;
 import net.tupenter.script.ListLiteral;
 
@@ -164,13 +164,11 @@ public final class CommandCompletion {
         if (connection == null || cursor < 1) {
             return null;
         }
-        CommandDispatcher<ClientSuggestionProvider> dispatcher = connection.getCommands();
-        ClientSuggestionProvider source = connection.getSuggestionsProvider();
-        ParseResults<ClientSuggestionProvider> parse = parse(dispatcher, source, command);
+        SuggestionBox.Result parse = parse(connection, command);
         String masked = TupenterModClient.smartMaskMarkers(command);
         if (!masked.equals(command)) {
-            ParseResults<ClientSuggestionProvider> maskedParse = parse(dispatcher, source, masked);
-            if (maskedParse.getReader().getCursor() > parse.getReader().getCursor()) {
+            SuggestionBox.Result maskedParse = parse(connection, masked);
+            if (maskedParse.parseResults().getReader().getCursor() > parse.parseResults().getReader().getCursor()) {
                 parse = maskedParse;
             }
         }
@@ -179,18 +177,18 @@ public final class CommandCompletion {
         ChainSuggestionScope.clear();
         CompletableFuture<Suggestions> future;
         try {
-            future = dispatcher.getCompletionSuggestions(parse, cursor);
+            future = parse.computeSuggestions(cursor);
         } catch (RuntimeException ex) {
             return null; // Brigadier can't place the cursor (it can throw mid-edit); no list is right
         }
         return future.thenApply(suggestions -> toResult(suggestions, offset, cursor));
     }
 
-    private static ParseResults<ClientSuggestionProvider> parse(CommandDispatcher<ClientSuggestionProvider> dispatcher,
-                                                               ClientSuggestionProvider source, String command) {
+    /** Parsed the way the chat box parses (through the SuggestionBox, which sets up the parse context). */
+    private static SuggestionBox.Result parse(ClientPacketListener connection, String command) {
         StringReader reader = new StringReader(command);
         reader.skip(); // one '/', as vanilla: //replace stays WorldEdit's /replace
-        return dispatcher.parse(reader, source);
+        return connection.commandSuggestions().parse(reader, connection.getSuggestionsProvider());
     }
 
     private static ExpressionCompletion.Result toResult(Suggestions suggestions, int offset, int cursor) {

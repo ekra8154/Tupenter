@@ -111,8 +111,8 @@ public class ScriptEditBox extends MultiLineEditBox {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractContents(graphics, mouseX, mouseY, partialTick);
+    protected void extractContents(GuiGraphicsExtractor graphics) {
+        super.extractContents(graphics);
 
         String value = getValue();
         if (value.isEmpty()) {
@@ -190,8 +190,8 @@ public class ScriptEditBox extends MultiLineEditBox {
 
     /** The suggestion popup goes on top, anchored to the caret in screen space. */
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        super.extractWidgetRenderState(graphics);
         if (!isFocused()) {
             return;
         }

@@ -192,10 +192,10 @@ public abstract class MixinChatScreen extends Screen {
     }
 
     // 26.x replaced immediate-mode Screen.render with extractRenderState, which
-    // collects draw state for the retained-mode GUI renderer. Same hook point,
-    // same arguments, new name.
+    // collects draw state for the retained-mode GUI renderer. 26.4 dropped its
+    // mouse and partial-tick arguments (the extractor carries them now).
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void tupenter$selectionOverlay(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void tupenter$selectionOverlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         ChatSelection.render(graphics, this.minecraft);
     }
 

@@ -5,3 +5,7 @@ accessWidener v2 official
 accessible method net/minecraft/client/gui/components/MultiLineEditBox <init> (Lnet/minecraft/client/gui/Font;IIIILnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;IZIZZ)V
 accessible field net/minecraft/client/gui/components/MultiLineEditBox textField Lnet/minecraft/client/gui/components/MultilineTextField;
 accessible class net/minecraft/client/gui/components/MultilineTextField$StringView
+
+# 26.4 keeps the client's copy of the command tree in a SuggestionBox; the custom-command
+# suggestion nodes are added to and removed from its dispatcher
+accessible field net/minecraft/commands/CommandBox dispatcher Lcom/mojang/brigadier/CommandDispatcher;

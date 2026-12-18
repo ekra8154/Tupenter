@@ -6,7 +6,7 @@
 		"MixinConnection",
 		"MixinClientPacketListener",
 		"MixinCommandSuggestions",
-		"MixinClientSuggestionProvider",
+		"MixinClientSuggestionContext",
 		"ChatComponentAccessor",
 		"MixinChatComponentHistory",
 		"MixinChatComponentSilence",

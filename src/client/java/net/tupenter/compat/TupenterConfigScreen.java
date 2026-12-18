@@ -664,8 +664,8 @@ public class TupenterConfigScreen {
                 }
 
                 @Override
-                public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-                    super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+                public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+                    super.extractWidgetRenderState(graphics);
                     if (isFocused()) {
                         completion.render(graphics, Minecraft.getInstance().font,
                                 getScreenX(getCursorPosition()), getY() + (getHeight() - 8) / 2);
@@ -1026,27 +1026,29 @@ public class TupenterConfigScreen {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean isHovered, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, boolean isHovered) {
+            int mouseX = graphics.mouseX(); // 26.4 entries no longer get the mouse, the extractor has it
+            int mouseY = graphics.mouseY();
             int cursor = x;
             moveUpButton.active = canMove(this, true);
             moveDownButton.active = canMove(this, false);
             moveUpButton.setX(cursor);
             moveUpButton.setY(y);
-            moveUpButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            moveUpButton.extractRenderState(graphics);
             moveDownButton.setX(cursor);
             moveDownButton.setY(y + 10);
-            moveDownButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            moveDownButton.extractRenderState(graphics);
             cursor += MOVE_WIDTH + 3;
             for (net.minecraft.client.gui.components.AbstractWidget widget : leadingWidgets()) {
                 widget.setX(cursor);
                 widget.setY(y);
-                widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
+                widget.extractRenderState(graphics);
                 cursor += widget.getWidth() + 4;
             }
 
             wrapButton.setX(cursor);
             wrapButton.setY(y);
-            wrapButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            wrapButton.extractRenderState(graphics);
             cursor += 24;
 
             int boxWidth = entryWidth - (cursor - x) - 24;
@@ -1061,20 +1063,20 @@ public class TupenterConfigScreen {
                 }
                 box.setX(cursor);
                 box.setY(y);
-                box.extractRenderState(graphics, mouseX, mouseY, partialTick);
+                box.extractRenderState(graphics);
                 drawResizeGrip(graphics, box, resizing || overGrip(mouseX, mouseY));
                 decorateEditor(graphics, box, mouseX, mouseY);
             } else {
                 singleBox.setX(cursor);
                 singleBox.setY(y + 1);
                 singleBox.setWidth(boxWidth);
-                singleBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
+                singleBox.extractRenderState(graphics);
                 decorateEditor(graphics, singleBox, mouseX, mouseY);
             }
 
             deleteButton.setX(x + entryWidth - 20);
             deleteButton.setY(y);
-            deleteButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            deleteButton.extractRenderState(graphics);
         }
 
         @Override
@@ -1175,11 +1177,11 @@ public class TupenterConfigScreen {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean isHovered, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, boolean isHovered) {
             ScriptEditBox b = ensureBox(entryWidth);
             b.setX(x);
             b.setY(y);
-            b.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            b.extractRenderState(graphics);
         }
 
         @Override
@@ -1846,13 +1848,13 @@ public class TupenterConfigScreen {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean isHovered, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, boolean isHovered) {
             if (confirmUntil != 0 && System.currentTimeMillis() > confirmUntil) {
                 confirmUntil = 0; // the "Sure?" went unanswered: back to plain Global
                 refreshScope();
             }
             toggleButton.setMessage(toggleLabel()); // follows the master switch live
-            super.extractRenderState(graphics, index, y, x, entryWidth, entryHeight, mouseX, mouseY, isHovered, partialTick);
+            super.extractRenderState(graphics, index, y, x, entryWidth, entryHeight, isHovered);
         }
 
         private Component toggleLabel() {
@@ -1941,10 +1943,10 @@ public class TupenterConfigScreen {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean isHovered, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, boolean isHovered) {
             this.button.setX(x + (entryWidth / 2) - (this.button.getWidth() / 2));
             this.button.setY(y);
-            this.button.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            this.button.extractRenderState(graphics);
         }
 
         @Override

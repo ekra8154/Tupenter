@@ -81,7 +81,7 @@ public final class EntityAccessImpl implements EntityAccess {
         }
         int id;
         try {
-            id = new net.minecraft.commands.arguments.SlotArgument()
+            id = net.minecraft.commands.arguments.SlotArgument.INSTANCE
                     .parse(new com.mojang.brigadier.StringReader(slot.trim()));
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
             throw new ExpressionException("unknown slot '" + slot + "' — use /item replace names: "

@@ -17,9 +17,8 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.AngleArgument;
 import net.minecraft.commands.arguments.TeamColorArgument;
 import net.minecraft.commands.arguments.DimensionArgument;
@@ -97,7 +96,7 @@ public final class ClientCommandRegistrar {
      * the pos param comes first), and every node whose remaining params are
      * all optional can execute.
      */
-    private static <S extends SharedSuggestionProvider> java.util.List<ArgumentBuilder<S, ?>> paramBranches(
+    private static <S extends SuggestionContext> java.util.List<ArgumentBuilder<S, ?>> paramBranches(
             AliasDefinition definition, CommandBuildContext buildContext, int index, Command<S> terminal, Command<S> usage) {
         java.util.List<ArgumentBuilder<S, ?>> branches = new java.util.ArrayList<>();
         if (index >= definition.params().size()) {
@@ -106,9 +105,9 @@ public final class ClientCommandRegistrar {
         AliasDefinition.Param param = definition.params().get(index);
         RequiredArgumentBuilder<S, ?> arg = RequiredArgumentBuilder.argument(param.name(), argumentTypeFor(param.type(), buildContext));
         if (param.type() == AliasDefinition.ParamType.PLAYER) {
-            arg.suggests((context, builder) -> SharedSuggestionProvider.suggest(context.getSource().getOnlinePlayerNames(), builder));
+            arg.suggests((context, builder) -> SuggestionContext.suggest(context.getSource().onlinePlayerNames(), builder));
         } else if (param.type() == AliasDefinition.ParamType.CHOICE) {
-            arg.suggests((context, builder) -> SharedSuggestionProvider.suggest(param.options(), builder));
+            arg.suggests((context, builder) -> SuggestionContext.suggest(param.options(), builder));
         }
         if (terminal != null && allOptionalFrom(definition, index + 1)) {
             arg.executes(terminal);
@@ -169,18 +168,19 @@ public final class ClientCommandRegistrar {
             case COLUMN_POS -> ColumnPosArgument.columnPos();
             case ROTATION -> RotationArgument.rotation();
             case ANGLE -> AngleArgument.angle();
-            case TIME -> TimeArgument.time();
+            case TIME -> TimeArgument.time(0); // 26.4 asks for the minimum; 0 is what time() meant
             case DIMENSION -> DimensionArgument.dimension(); // suggests the dimensions the client knows
             // 26.2 renamed ColorArgument -> TeamColorArgument and its value type
             // to TeamColor. Only parsing and completion matter here: the script
             // receives the raw literal via rawArgument(), not the parsed value.
             case COLOR -> TeamColorArgument.teamColor();
             case ID -> IdentifierArgument.id();
-            case ITEM -> ItemArgument.item(buildContext);      // registry tab-complete incl. [components]
-            case BLOCK -> BlockStateArgument.block(buildContext); // registry tab-complete incl. [states]
-            case ITEMSET -> ItemPredicateArgument.itemPredicate(buildContext);      // item OR #tag
-            case BLOCKSET -> BlockPredicateArgument.blockPredicate(buildContext);   // block OR #tag
-            case ENTITY -> ResourceArgument.resource(buildContext, net.minecraft.core.registries.Registries.ENTITY_TYPE); // /summon-style tab-complete
+            // 26.4: these read their registries from the parse context, so no build context
+            case ITEM -> ItemArgument.item();      // registry tab-complete incl. [components]
+            case BLOCK -> BlockStateArgument.block(); // registry tab-complete incl. [states]
+            case ITEMSET -> ItemPredicateArgument.itemPredicate();      // item OR #tag
+            case BLOCKSET -> BlockPredicateArgument.blockPredicate();   // block OR #tag
+            case ENTITY -> ResourceArgument.resource(net.minecraft.core.registries.Registries.ENTITY_TYPE); // /summon-style tab-complete
             case BOOL -> com.mojang.brigadier.arguments.BoolArgumentType.bool(); // true/false tab-complete
             case LIST -> new ListArgumentType();
         };
@@ -287,11 +287,11 @@ public final class ClientCommandRegistrar {
             // that WE now own this slot, and remember the real command we covered
             // (if any) so remove can put it back. Only the first cover counts —
             // an update re-covers the node we added a moment ago, not vanilla's.
-            CommandNode<?> displaced = detachNode(connection.getCommands().getRoot(), name);
+            CommandNode<?> displaced = detachNode(connection.commandSuggestions().dispatcher.getRoot(), name);
             if (!installedServerNodes.containsKey(name)) {
                 installedServerNodes.put(name, displaced); // value may be null: covered nothing
             }
-            connection.getCommands().getRoot().addChild(buildSuggestionNode(name, definition, buildContext).build());
+            connection.commandSuggestions().dispatcher.getRoot().addChild(buildSuggestionNode(name, definition, buildContext).build());
         }
     }
 
@@ -301,7 +301,7 @@ public final class ClientCommandRegistrar {
         if (connection == null) {
             return null;
         }
-        return CommandBuildContext.simple(connection.registryAccess(), connection.enabledFeatures());
+        return CommandBuildContext.simple(connection.enabledFeatures());
     }
 
     /** Removes an alias from the live dispatchers. Best-effort (reflection). */
@@ -316,7 +316,7 @@ public final class ClientCommandRegistrar {
             // only touch the server tree where WE installed a node — a saved
             // shadow reloaded after relog sits on the fresh vanilla node, which
             // we must not delete
-            CommandNode<?> root = connection.getCommands().getRoot();
+            CommandNode<?> root = connection.commandSuggestions().dispatcher.getRoot();
             removed |= removeNode(root, name);
             CommandNode<?> original = installedServerNodes.remove(name);
             if (original != null) {
@@ -333,16 +333,16 @@ public final class ClientCommandRegistrar {
     }
 
     /** Suggestion-only tree for the vanilla command tree (drives tab-complete). */
-    private static LiteralArgumentBuilder<ClientSuggestionProvider> buildSuggestionNode(String name, AliasDefinition definition, CommandBuildContext buildContext) {
-        LiteralArgumentBuilder<ClientSuggestionProvider> node = LiteralArgumentBuilder.literal(name);
+    private static LiteralArgumentBuilder<SuggestionContext> buildSuggestionNode(String name, AliasDefinition definition, CommandBuildContext buildContext) {
+        LiteralArgumentBuilder<SuggestionContext> node = LiteralArgumentBuilder.literal(name);
 
         if (definition.params().isEmpty()) {
-            node.then(RequiredArgumentBuilder.<ClientSuggestionProvider, String>argument("args", StringArgumentType.greedyString()));
+            node.then(RequiredArgumentBuilder.<SuggestionContext, String>argument("args", StringArgumentType.greedyString()));
             return node;
         }
 
-        for (ArgumentBuilder<ClientSuggestionProvider, ?> branch
-                : ClientCommandRegistrar.<ClientSuggestionProvider>paramBranches(definition, buildContext, 0, null, null)) {
+        for (ArgumentBuilder<SuggestionContext, ?> branch
+                : ClientCommandRegistrar.<SuggestionContext>paramBranches(definition, buildContext, 0, null, null)) {
             node.then(branch);
         }
         return node;

@@ -2,7 +2,7 @@ package net.tupenter.mixin.client;
 
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.client.multiplayer.ClientSuggestionContext;
 import net.tupenter.command.ChainSuggestionScope;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,8 +19,8 @@ import java.util.concurrent.CompletableFuture;
  * the segment the cursor is in, and the reply is moved back by the same offset
  * before anything downstream sees it.
  */
-@Mixin(ClientSuggestionProvider.class)
-public abstract class MixinClientSuggestionProvider {
+@Mixin(ClientSuggestionContext.class) // 26.4: what ClientSuggestionProvider became
+public abstract class MixinClientSuggestionContext {
 
     @Shadow
     private int pendingSuggestionsId;

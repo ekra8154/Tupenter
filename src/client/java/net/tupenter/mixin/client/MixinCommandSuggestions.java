@@ -8,6 +8,8 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.tupenter.TupenterModClient;
 import net.tupenter.command.ChatInputStyler;
 import net.tupenter.config.TupenterConfig;
@@ -152,15 +154,14 @@ public abstract class MixinCommandSuggestions {
      * the mask, so /setblock ~ ~ ~$1+2$ mine| still completes the block
      * argument; positions stay 1:1 with the real input either way.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     @Redirect(method = "updateCommandInfo", at = @At(value = "INVOKE",
-            target = "Lcom/mojang/brigadier/CommandDispatcher;parse(Lcom/mojang/brigadier/StringReader;Ljava/lang/Object;)Lcom/mojang/brigadier/ParseResults;"))
-    private ParseResults tupenter$chainAwareParse(CommandDispatcher dispatcher, StringReader reader, Object source) {
+            target = "Lnet/minecraft/commands/SuggestionBox;parse(Lcom/mojang/brigadier/StringReader;Lnet/minecraft/commands/suggestions/SuggestionContext;)Lnet/minecraft/commands/SuggestionBox$Result;"))
+    private SuggestionBox.Result tupenter$chainAwareParse(SuggestionBox box, StringReader reader, SuggestionContext source) {
         if (tupenter$reroot) {
             reader.setCursor(tupenter$cmdStart + 1); // just past the segment's '/'
         }
         int start = reader.getCursor();
-        ParseResults first = dispatcher.parse(reader, source);
+        SuggestionBox.Result first = box.parse(reader, source);
         if (!TupenterConfig.INSTANCE.enhancedCommandParsingEnabled) {
             return first;
         }
@@ -171,8 +172,8 @@ public abstract class MixinCommandSuggestions {
         }
         StringReader maskedReader = new StringReader(masked);
         maskedReader.setCursor(start);
-        ParseResults second = dispatcher.parse(maskedReader, source);
-        return second.getReader().getCursor() > first.getReader().getCursor() ? second : first;
+        SuggestionBox.Result second = box.parse(maskedReader, source);
+        return second.parseResults().getReader().getCursor() > first.parseResults().getReader().getCursor() ? second : first;
     }
 
     /**
@@ -182,12 +183,11 @@ public abstract class MixinCommandSuggestions {
      * — which crashed the game mid-drag. No suggestions for that frame is the
      * right outcome (you're selecting text, not completing), so swallow it.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     @Redirect(method = "updateCommandInfo", at = @At(value = "INVOKE",
-            target = "Lcom/mojang/brigadier/CommandDispatcher;getCompletionSuggestions(Lcom/mojang/brigadier/ParseResults;I)Ljava/util/concurrent/CompletableFuture;"))
-    private CompletableFuture<Suggestions> tupenter$safeCompletion(CommandDispatcher dispatcher, ParseResults parse, int cursor) {
+            target = "Lnet/minecraft/commands/SuggestionBox$Result;computeSuggestions(I)Ljava/util/concurrent/CompletableFuture;"))
+    private CompletableFuture<Suggestions> tupenter$safeCompletion(SuggestionBox.Result parse, int cursor) {
         try {
-            return dispatcher.getCompletionSuggestions(parse, cursor);
+            return parse.computeSuggestions(cursor);
         } catch (RuntimeException ex) {
             return Suggestions.empty(); // Brigadier's empty() is already a completed future
         }

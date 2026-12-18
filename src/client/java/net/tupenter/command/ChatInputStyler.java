@@ -9,7 +9,7 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.tupenter.config.TupenterConfig;
@@ -1488,17 +1488,17 @@ public final class ChatInputStyler {
         if (connection == null) {
             return;
         }
-        CommandDispatcher<ClientSuggestionProvider> dispatcher = connection.getCommands();
-        ClientSuggestionProvider source = connection.getSuggestionsProvider();
-
         // parse the segment in full-line coordinates: reader over the line
         // truncated at the segment end, cursor just past the segment's '/'
         StringReader reader = new StringReader(full.substring(0, trimmedEnd(full, segment)));
         reader.setCursor(segment.textStart() + 1);
-        ParseResults<ClientSuggestionProvider> parse = dispatcher.parse(reader, source);
+        // through the SuggestionBox, as the chat box does: it sets up the parse
+        // context that item/block arguments now read their registries from
+        ParseResults<SuggestionContext> parse = connection.commandSuggestions()
+                .parse(reader, connection.getSuggestionsProvider()).parseResults();
 
         int argIndex = 0;
-        for (ParsedCommandNode<ClientSuggestionProvider> node : parse.getContext().getLastChild().getNodes()) {
+        for (ParsedCommandNode<SuggestionContext> node : parse.getContext().getLastChild().getNodes()) {
             if (node.getNode() instanceof ArgumentCommandNode<?, ?> argument) {
                 StringRange range = node.getRange();
                 int argEnd = Math.min(range.getEnd(), segment.end());
