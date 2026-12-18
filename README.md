@@ -165,7 +165,7 @@ There are custom *functions* too, for values you want to reuse inside `$...$`. A
 
 Mod Menu → Tupenter → **Scripts** holds one-line scripts that run every tick while the master toggle is on. Each armed line is wrapped in a loop, so it's one long-running script rather than a fresh parse each tick: `#set` values persist across ticks and `#wait` works naturally.
 
-Scripts are armed per world, so a script you wrote for creative never fires on your survival server, and a world you never configured runs nothing. `/tupenter scripts` opens the Scripts tab, `/tupenter scripts list` shows what's armed where you stand, and `/tupenter abort all` is the panic switch: it stops every script and flips the master toggle off.
+Scripts are armed per world, so a script you wrote for creative never fires on your survival server, and a world you never configured runs nothing. `/tupenter scripts` opens the Scripts tab, `/tupenter scripts list` shows what's armed where you stand, `/tupenter scripts toggle <name>` turns a named script on or off with the same command, and `/tupenter abort all` is the panic switch: it stops every script and flips the master toggle off.
 
 Since a script is a loop, events are one-tick flags you test:
 
@@ -217,7 +217,9 @@ After downloading the mod, it will already be supplied with a list of both custo
   without opening the screen (or without Cloth Config at all)
 - **`/tupenter menu`** opens the settings screen from chat; add `scripting`,
   `customcommands` or `scripts` to land on that tab, or any mod's id
-  (`/tupenter menu sodium`) to open that mod's settings, as Mod Menu would
+  (`/tupenter menu sodium`) to open that mod's settings, as Mod Menu would.
+  `/tupenter menu minecraft keybinds` (or `video`, `resourcepacks`, `sound`
+  and the rest) opens Minecraft's own menus
 - Every feature has an on/off switch in Mod Menu and in `/tupenter settings`
 
 ## Documentation

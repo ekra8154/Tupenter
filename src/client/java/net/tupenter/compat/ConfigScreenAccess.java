@@ -106,6 +106,14 @@ public final class ConfigScreenAccess {
         pendingModId = modId;
     }
 
+    /** A Minecraft menu (VanillaScreens) waiting for the next tick, or null. */
+    private static String pendingVanilla;
+
+    /** Open that Minecraft menu on the next tick, for the same reason as {@link #open}. */
+    public static void openVanillaLater(String name) {
+        pendingVanilla = name;
+    }
+
     /** Client start-up: hooks that only make sense with Cloth present. */
     public static void install() {
         if (isAvailable()) {
@@ -119,6 +127,14 @@ public final class ConfigScreenAccess {
             String modId = pendingModId;
             pendingModId = null;
             openModNow(modId);
+        }
+        if (pendingVanilla != null) {
+            String name = pendingVanilla;
+            pendingVanilla = null;
+            String failed = VanillaScreens.open(name);
+            if (failed != null) {
+                tell(Minecraft.getInstance(), failed);
+            }
         }
         if (pendingTab < 0) {
             return;
