@@ -1596,6 +1596,13 @@ public class TupenterModClient implements ClientModInitializer {
                                             .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTING)))
                                     .then(literal("scripts")
                                             .executes(context -> runMenuCommand(context, ConfigScreenAccess.TAB_SCRIPTS)))
+                                    // Minecraft's own menus, under its mod id: /tupenter menu minecraft keybinds
+                                    .then(literal("minecraft")
+                                            .executes(context -> runVanillaMenuCommand(context, "options"))
+                                            .then(argument("screen", StringArgumentType.word())
+                                                    .suggests(TupenterModClient::suggestVanillaScreens)
+                                                    .executes(context -> runVanillaMenuCommand(context,
+                                                            StringArgumentType.getString(context, "screen")))))
                                     // any other mod's config screen, by mod id (through Mod Menu);
                                     // the tab words above win over a mod with the same id
                                     .then(argument("mod", StringArgumentType.word())
@@ -2515,6 +2522,32 @@ public class TupenterModClient implements ClientModInitializer {
         return builder.buildFuture();
     }
 
+    /** Minecraft's menus, each with what it is on hover. */
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestVanillaScreens(
+            CommandContext<FabricClientCommandSource> context, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
+        for (net.tupenter.compat.VanillaScreens.Entry entry : net.tupenter.compat.VanillaScreens.ALL) {
+            if (entry.name().startsWith(typed)) {
+                builder.suggest(entry.name(), Component.literal(entry.description()));
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    /** /tupenter menu minecraft [screen]: one of Minecraft's own menus, on the next tick. */
+    private static int runVanillaMenuCommand(CommandContext<FabricClientCommandSource> context, String rawName) {
+        String name = rawName.toLowerCase(java.util.Locale.ROOT);
+        if (!net.tupenter.compat.VanillaScreens.has(name)) {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            net.tupenter.compat.VanillaScreens.ALL.forEach(entry -> names.add(entry.name()));
+            context.getSource().sendError(Component.literal(
+                    "Minecraft has no menu called " + name + ". Try one of: " + String.join(", ", names)));
+            return 0;
+        }
+        ConfigScreenAccess.openVanillaLater(name);
+        return 1;
+    }
+
     /** /tupenter menu <mod id>: that mod's config screen, as Mod Menu would open it. */
     private static int runModMenuCommand(CommandContext<FabricClientCommandSource> context, String rawId) {
         String id = rawId.toLowerCase(java.util.Locale.ROOT);
@@ -3022,7 +3055,7 @@ public class TupenterModClient implements ClientModInitializer {
         helpLine(navRow("prefixes", "#silent, #norecord, #stage, /echo", "/tupenter help prefixes"));
         helpLine(navRow("scripts", "the every-tick Scripts tab", "/tupenter help scripts"));
         helpLine(navRow("settings", "read or change any setting from chat", "/tupenter help settings"));
-        helpLine(navRow("/tupenter menu", "open the settings; add scripting, customcommands or scripts to land on that tab, or any mod's id for its settings", "/tupenter menu"));
+        helpLine(navRow("/tupenter menu", "open the settings; add scripting, customcommands or scripts to land on that tab, any mod's id for its settings, or minecraft keybinds (and others) for Minecraft's own menus", "/tupenter menu"));
         helpLine("§8Anything by name: /tupenter help <command | function | directive | variable> — e.g. help echo, help blockset, help local");
         helpLine(Component.literal("Quick taste: ").withStyle(ChatFormatting.GRAY).append(suggestLink(taste, taste)));
         endHelpPage();
@@ -3308,7 +3341,7 @@ public class TupenterModClient implements ClientModInitializer {
             case "tupenter" -> new String[]{
                     "§b/tupenter — mod control:",
                     "§7settings [name] [value|reset]§r: read or change any setting from chat, Tab completes names and values (see /tupenter help settings)",
-                    "§7menu [scripting|customcommands|scripts]§r: open the settings screen, on that tab · §7menu <mod id>§r: open any mod's own settings screen, as Mod Menu would (Tab lists the mods that have one)",
+                    "§7menu [scripting|customcommands|scripts]§r: open the settings screen, on that tab · §7menu <mod id>§r: open any mod's own settings screen, as Mod Menu would (Tab lists the mods that have one) · §7menu minecraft [screen]§r: one of Minecraft's own menus, like keybinds, video or resourcepacks",
                     "§7running§r — armed tick scripts + running instances, each with an id and a clickable [abort]; §7running hud§r toggles the same list as an on-screen panel that survives chat spam",
                     "§7abort <id>§r — stop one by its id: a running instance is killed; an armed tick script is switched OFF (its Mod Menu toggle). §7abort <name>§r switches off a named tick script. §7abort§r alone stops everything + disables tick scripts (panic switch)",
                     "§7scripts§r: what's armed in THIS world · §7scripts enable|disable|toggle§r: master on/off (no name), or arm/disarm one by §fname§r. toggle flips it, so the same command turns it on and off",
